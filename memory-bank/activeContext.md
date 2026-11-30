@@ -1,5 +1,13 @@
 # Active context — durpalla-customer-kotlin
 
+## 2026-11-30 — Release Build & Signing Parity with Flutter
+
+- Copied release signing credentials (`upload-keystore.jks` & `key.properties`) from `durpalla-flutter-app`.
+- Configured `signingConfigs.release` in `app/build.gradle.kts` using `key.properties`.
+- Incremented `versionCode` from 7 (Flutter release version `1.0.7+7`) to `8` (`versionName` remains `"2.0.0"`).
+- Successfully generated signed release APK and release AAB (`app-release.apk` & `app-release.aab`).
+- Added `key.properties` to `.gitignore`.
+
 ## 2026-11-26 — Home refresh, checkout totals and profile email
 
 - Home supports pull to refresh. Checkout pins the fare, inclusive service charge, total and confirmation above policy consent.
@@ -123,3 +131,7 @@
   - Real `GET faq`, `GET page/{slug}` (`terms-and-conditions`, `privacy-policy`, `return-and-refund-policy`, `about-us`), and dynamic support contacts/WhatsApp/Messenger/addresses from `site/init` & `public/app-config`.
   - Mandatory Cancellation/Refund + Terms + Privacy agreement checkbox on `PaymentMethodsScreen` and multi-page pagination on `TicketsScreen`.
 - **Home & Assets:** Wired `appConfig()` + `site/init` service filtering, maintenance banner, Top Boats & Top Entertainment carousels; copied `SolaimanLipi` fonts, `api_cert.pem`, and hero images from `durpalla-flutter-app/assets/`; made `USE_MOCK_CALLS` default to `false` (configurable via `local.properties`).
+
+## 2026-11-30 — Google Play release media
+- Captured Dhaka → Barishal bus search, Green Line results for 1–2 December 2026, and the seat map from the connected customer app. Prepared the listing icon, feature graphic, route preview, and Play Console instructions in the release delivery folder.
+- Verified the version-code 8 release APK targets API 35. Google Play requires API 36 for new phone app and update submissions. The sandbox checkout recording and driver-calling declaration evidence require separate verification.

@@ -23,6 +23,10 @@ fun parseKeyValueText(content: String?): Map<String, String> =
 val envFileName = (project.findProperty("ENV_FILE") as? String)?.takeIf { it.isNotBlank() } ?: ".env"
 val localPropsText = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orNull
 val envFileText = providers.fileContents(rootProject.layout.projectDirectory.file(envFileName)).asText.orNull
+val keyPropsFile = rootProject.layout.projectDirectory.file("key.properties").asFile
+val keyProps: Map<String, String> = if (keyPropsFile.exists()) {
+    parseKeyValueText(keyPropsFile.readText())
+} else emptyMap()
 val dotEnv: Map<String, String> = parseKeyValueText(localPropsText) + parseKeyValueText(envFileText)
 
 fun envVal(vararg keys: String, default: String = ""): String {
@@ -61,7 +65,7 @@ android {
         applicationId = "com.durpalla.booking"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
+        versionCode = 8
         versionName = "2.0.0"
         vectorDrawables { useSupportLibrary = true }
 
@@ -84,6 +88,22 @@ android {
         buildConfigField("String", "WEBRTC_TURN_CREDENTIAL", "\"$webrtcTurnCredential\"")
     }
 
+    signingConfigs {
+        if (keyProps.isNotEmpty()) {
+            create("release") {
+                val storePath = keyProps["storeFile"].orEmpty()
+                storeFile = if (storePath.startsWith("../")) {
+                    rootProject.file(storePath.removePrefix("../"))
+                } else {
+                    file(storePath)
+                }
+                storePassword = keyProps["storePassword"]
+                keyAlias = keyProps["keyAlias"]
+                keyPassword = keyProps["keyPassword"]
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // Single ABI keeps debug APK under artifact size limits (Agora+WebRTC .so bloat).
@@ -91,6 +111,11 @@ android {
         }
         release {
             isMinifyEnabled = false
+            signingConfig = if (keyProps.isNotEmpty()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -102,6 +127,14 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
 }

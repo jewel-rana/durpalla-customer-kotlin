@@ -28,6 +28,7 @@ output-metadata.json
 # Keystore files
 *.jks
 *.keystore
+key.properties
 
 # Google Services / secrets (copy from Flutter app: android/app/google-services.json)
 google-services.json
