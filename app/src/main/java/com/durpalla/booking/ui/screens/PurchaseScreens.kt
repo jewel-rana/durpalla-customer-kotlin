@@ -37,6 +37,7 @@ import com.durpalla.booking.ui.nav.LocalNav
 import com.durpalla.booking.ui.nav.Routes
 import com.durpalla.booking.ui.theme.Brand
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
 import com.durpalla.booking.l10n.t
 
 @Composable
@@ -354,12 +355,7 @@ fun PaymentMethodsScreen(bookingId: Int, amount: Double, policiesAccepted: Boole
     }
 }
 
-/**
- * Port of pages/global_payment_page.dart: loads the gateway URL; when the redirect path contains
- * `/payment/status` or `/payment/result` → verify via `GET payment/verify?booking_id=`; success/fail URL fragments are
- * treated the same way; `intent://` / non-http schemes (bKash/Nagad apps) launch externally with
- * browser_fallback_url fallback; back press asks to cancel.
- */
+/** The hosted checkout return opens the server verification screen for the original booking. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun PaymentWebViewScreen(url: String, bookingId: Int) {
@@ -367,17 +363,18 @@ fun PaymentWebViewScreen(url: String, bookingId: Int) {
     var progress by remember { mutableFloatStateOf(0f) }
     var confirmExit by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
-    // Master global_payment_page hints (+ sslcommerz / payment_id / result)
-    val successHints = listOf(
-        "/payment/success", "/sslcommerz/success", "/success",
-        "status=success", "payment_status=success", "result=success", "paid", "complete", "payment_id=",
-    )
-    val failHints = listOf(
-        "/payment/failed", "/payment/fail", "/sslcommerz/fail", "/failed", "/cancel",
-        "status=failed", "payment_status=failed", "result=failed", "result=canceled", "result=error", "declined",
-    )
-    fun isPaymentReturn(uri: Uri): Boolean =
-        uri.path?.trimEnd('/')?.let { it.endsWith("/payment/status") || it.endsWith("/payment/result") } == true
+    val returnPaths = remember {
+        setOf(
+            "/payment/status", "/payment/result", "/payment/success", "/payment/fail",
+            "/payment/failed", "/payment/cancel", "/sslcommerz/success", "/sslcommerz/fail",
+            "/sslcommerz/cancel",
+        )
+    }
+
+    fun isPaymentReturn(uri: Uri): Boolean {
+        val path = uri.path?.trimEnd('/') ?: return false
+        return returnPaths.any { path.endsWith(it, ignoreCase = true) }
+    }
 
     fun finish(cancelled: Boolean) {
         if (done) return
@@ -410,7 +407,7 @@ fun PaymentWebViewScreen(url: String, bookingId: Int) {
                                 }
                                 return true
                             }
-                            if (isPaymentReturn(u) || successHints.any { raw.contains(it) } || failHints.any { raw.contains(it) }) {
+                            if (isPaymentReturn(u)) {
                                 finish(false)
                                 return true
                             }
@@ -446,15 +443,16 @@ fun PaymentResultScreen(bookingId: Int, cancelled: Boolean) {
             Load.Loading -> CircularProgressIndicator()
             else -> {
                 val r = (s as? Load.Ok)?.value
-                val verificationStatus = r.s("verification_status")
-                val ok = r?.success == true && verificationStatus == "paid"
+                val data = r.o("data")
+                val verifiedBooking = data.i("booking_id") == bookingId
+                val verificationStatus = r.s("verification_status").takeIf { verifiedBooking }
+                val ok = r?.get("success") == JsonPrimitive(true) && verificationStatus == "paid"
                 val failed = verificationStatus == "failed"
                 val tone = when {
                     ok -> Brand.Success
                     failed -> Brand.Error
                     else -> Brand.AmberDark
                 }
-                val data = r.o("data")
                 val scale = remember { androidx.compose.animation.core.Animatable(.4f) }
                 LaunchedEffect(Unit) { scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .45f)) }
                 Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -475,7 +473,8 @@ fun PaymentResultScreen(bookingId: Int, cancelled: Boolean) {
                         else -> R.string.could_not_verify_payment
                     }
                     Text(t(title), style = MaterialTheme.typography.headlineSmall)
-                    val message = r?.message ?: if (cancelled) t(R.string.payment_cancelled) else null
+                    val message = r?.message?.takeIf { verifiedBooking && (ok || verificationStatus != "paid") }
+                        ?: if (cancelled && verificationStatus == null) t(R.string.payment_cancelled) else null
                     if (message != null) Text(message, color = Brand.Muted)
                     if (ok && data != null) {
                         Spacer(Modifier.height(12.dp))

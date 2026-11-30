@@ -60,3 +60,11 @@ Target: Flutter master `@8ee2bed`. Tracker detail: `MASTER_PORT_TODOS.md`.
 - FCM prefers `event`, still accepts `type`.
 - Pusher auth URL = customer `{BASE_URL}realtime/auth`.
 - Calling media bootstrap on create/accept; client missing-`provider` → **webrtc**; renew via `POST …/token`.
+
+- 2026-11-30 — Removed generic URL success hints and bound payment result UI to the server-verified booking.
+
+- 2026-11-30 — Removed the OTP shortcut from the existing-customer password screen.
+
+- 2026-12-01 — Added notification-to-invoice navigation for cold and warm launches.
+
+- 2026-12-01 — Customer App Links.

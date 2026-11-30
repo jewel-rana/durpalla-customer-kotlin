@@ -12,6 +12,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.durpalla.booking.MainActivity
 import com.durpalla.booking.R
+import com.durpalla.booking.ui.nav.Routes
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Port of lib/services/notification_service.dart. Same channel ids:
@@ -22,6 +24,12 @@ import com.durpalla.booking.R
 object Notifications {
     const val REMINDER = "trip_reminder_channel_v2"
     const val DEFAULT = "default_channel"
+    private val nextNotificationId = AtomicInteger(System.currentTimeMillis().toInt())
+
+    fun openRoute(route: String?, type: String?, bookingId: String?): String? {
+        if (type != "booking_confirmed") return route
+        return bookingId?.toIntOrNull()?.takeIf { it > 0 }?.let(Routes::invoice) ?: route
+    }
 
     fun init(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -43,7 +51,8 @@ object Notifications {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             deepLink?.let { putExtra("route", it) }
         }
-        val pi = PendingIntent.getActivity(ctx, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val notificationId = nextNotificationId.incrementAndGet()
+        val pi = PendingIntent.getActivity(ctx, notificationId, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(ctx, if (isReminder) REMINDER else DEFAULT)
             .setSmallIcon(R.drawable.ic_stat_notify)
             .setColor(0xFF106E9D.toInt())
@@ -53,6 +62,6 @@ object Notifications {
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()
-        runCatching { NotificationManagerCompat.from(ctx).notify((System.currentTimeMillis() / 1000).toInt(), n) }
+        runCatching { NotificationManagerCompat.from(ctx).notify(notificationId, n) }
     }
 }

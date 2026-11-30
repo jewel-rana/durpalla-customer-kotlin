@@ -63,7 +63,6 @@
     <string name="name_hint_id">As on your ID</string>
     <string name="email_optional">Email (optional)</string>
     <string name="otp_verified_chip">OTP verified successfully</string>
-    <string name="use_otp_instead">Use OTP instead</string>
     <string name="forgot_password">Forgot password?</string>
     <string name="forgot_password_hint">We will send a code to reset your password</string>
     <string name="reset_password">Reset password</string>
@@ -237,6 +236,7 @@
     <string name="label_items">Items</string>
     <string name="label_pnr">PNR %1$s</string>
     <string name="invoice">Invoice</string>
+    <string name="invoice_preview_unavailable">Invoice preview is unavailable.</string>
     <string name="download_invoice">Download Invoice</string>
     <string name="cancel_refund_policy">Refunds follow the operator\'s cancellation policy.</string>
     <string name="confirm">Confirm</string>
@@ -410,4 +410,5 @@
     <string name="otp_auto_detected">OTP auto-detected</string>
     <string name="service_charge_includes">(Includes gateway charge, VAT and platform charge)</string>
     <string name="verify_email_notifications">Verify your email to receive notifications by email.</string>
+    <string name="operator_page">Operator</string>
 </resources>

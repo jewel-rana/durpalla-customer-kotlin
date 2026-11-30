@@ -135,3 +135,19 @@
 ## 2026-11-30 — Google Play release media
 - Captured Dhaka → Barishal bus search, Green Line results for 1–2 December 2026, and the seat map from the connected customer app. Prepared the listing icon, feature graphic, route preview, and Play Console instructions in the release delivery folder.
 - Verified the version-code 8 release APK targets API 35. Google Play requires API 36 for new phone app and update submissions. The sandbox checkout recording and driver-calling declaration evidence require separate verification.
+
+## 2026-11-30 — Hosted payment return verification
+
+- Hosted payment return paths open the native verification screen. Success requires the API's explicit paid result for the same booking. Unconfirmed payments remain eligible for a status recheck.
+
+## 2026-11-30 — Existing customer sign-in
+
+- Removed the alternate OTP button from password sign-in. Existing new-account and password-recovery OTP flows still use their original entry points.
+
+## 2026-12-01 — Invoice from booking confirmation push
+
+- Booking-confirmed notification taps open the paid invoice preview after app startup or sign-in. The app fetches the signed preview via the authenticated booking details API.
+
+## 2026-12-01 — Customer App Links
+
+- Verified Durpalla /go links and linked push notifications route to offers, bus/launch details, operator pages, or authenticated payment. Deployment requires the Play signing fingerprint on the storefront.
