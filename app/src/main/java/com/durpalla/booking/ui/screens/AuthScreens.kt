@@ -279,15 +279,6 @@ fun PasswordScreen(idRaw: String, redirect: String) {
                 loading = false
             }
         }
-        TextButton(
-            {
-                scope.launch { runCatching { c.auth.sendOtp(id) } }
-                nav.nav.navigate(Routes.otp(id, redirect))
-            },
-            Modifier.fillMaxWidth(),
-        ) {
-            Text(t(R.string.use_otp_instead))
-        }
         // E5: forgot is BD-mobile only — never pass an email into it
         if (id.isMobile && AuthValidators.isBdMobile(id.mobile.orEmpty())) {
             TextButton({ nav.nav.navigate(Routes.forgot(id.mobile!!)) }, Modifier.fillMaxWidth()) {

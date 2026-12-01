@@ -1,5 +1,7 @@
 package com.durpalla.booking.push
 
+import android.net.Uri
+import com.durpalla.booking.ui.nav.CustomerLinks
 import com.durpalla.booking.DurpallaApp
 import com.durpalla.booking.R
 import com.durpalla.booking.calling.CallNotifications
@@ -72,7 +74,9 @@ class DurpallaMessagingService : FirebaseMessagingService() {
         val body = message.notification?.body ?: data["body"]
             ?: if (isReminder) getString(R.string.notif_reminder_body)
             else getString(R.string.notif_default_body)
-        Notifications.show(this, title, body, isReminder, data["route"])
+        val route = CustomerLinks.route(data["link"]?.let(Uri::parse))
+            ?: Notifications.openRoute(data["route"], event, data["booking_id"])
+        Notifications.show(this, title, body, isReminder, route)
     }
 
     override fun onNewToken(token: String) {

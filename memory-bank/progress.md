@@ -3,6 +3,7 @@
 Target: Flutter master `@8ee2bed`. Tracker detail: `MASTER_PORT_TODOS.md`.
 
 ## Done
+- **Release Build & Signing Configuration (2026-11-30)**: Configured release signing from Flutter's `upload-keystore.jks` and `key.properties`. Upgraded `versionCode` to 8 for app installation updates. Produced signed release APK and AAB bundle.
 - **Supplier customer policies (2026-11-26)**: Display supplier terms and cancellation policy links on trip details, checkout, payment and ticket details when configured.
 - **Booked seat AC label (2026-11-26)**: Show AC or Non-AC on ticket items only when the gateway provides an explicit flag.
 - **Booking payment window (2026-11-26)**: Show Pay now on ticket details for pending and reserved bookings within the gateway payment window. Refresh the booking at the deadline.
@@ -59,3 +60,11 @@ Target: Flutter master `@8ee2bed`. Tracker detail: `MASTER_PORT_TODOS.md`.
 - FCM prefers `event`, still accepts `type`.
 - Pusher auth URL = customer `{BASE_URL}realtime/auth`.
 - Calling media bootstrap on create/accept; client missing-`provider` → **webrtc**; renew via `POST …/token`.
+
+- 2026-11-30 — Removed generic URL success hints and bound payment result UI to the server-verified booking.
+
+- 2026-11-30 — Removed the OTP shortcut from the existing-customer password screen.
+
+- 2026-12-01 — Added notification-to-invoice navigation for cold and warm launches.
+
+- 2026-12-01 — Customer App Links.

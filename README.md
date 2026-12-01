@@ -7,10 +7,23 @@ Durpalla Customer Kotlin app — native Android (Jetpack Compose) rewrite of the
 * Jetpack Compose + Material 3, MVVM (ViewModels + StateFlow), manual DI (`AppContainer`), Retrofit + OkHttp + kotlinx.serialization (`JsonObject`), Coroutines/Flow, Navigation Compose, Coil, DataStore (token + user), ZXing (ticket QR), Pusher Java client, Firebase Messaging/Analytics, AndroidX WebKit.
 
 ## Build
-```
+```bash
 export JAVA_HOME=/path/to/jdk17
 echo "sdk.dir=/path/to/Android/sdk" > local.properties
+
+# Debug build
 ./gradlew assembleDebug        # → app/build/outputs/apk/debug/app-debug.apk
+# or helper script:
+./script/build-debug.sh
+
+# Release build (signed with upload-keystore.jks)
+./script/build-release.sh apk    # → app/build/outputs/apk/release/app-release.apk
+./script/build-release.sh aab    # → app/build/outputs/bundle/release/app-release.aab (Play Store)
+./script/build-release.sh all    # builds both APK and AAB
+
+# Or using Gradle directly:
+./gradlew assembleRelease       # Release APK
+./gradlew bundleRelease         # Release App Bundle (AAB)
 ```
 Debug talks to `https://dev-apigw.durpalla.com/api/v1/`, release to `https://apigw.durpalla.com/api/v1/` (`BuildConfig.BASE_URL`, app/build.gradle.kts).
 

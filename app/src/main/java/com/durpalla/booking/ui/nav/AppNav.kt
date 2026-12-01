@@ -60,6 +60,7 @@ object Routes {
     fun payWeb(url: String, bookingId: Int) = "payweb/$bookingId?url=" + Uri.encode(url)
     fun payResult(bookingId: Int, cancelled: Boolean = false) = "payresult/$bookingId/$cancelled"
     fun ticket(id: Int) = "ticket/$id"
+    fun invoice(id: Int) = "invoice/$id"
     fun hotelResults(city: String, ci: String, co: String) = "hotels/${Uri.encode(city)}/$ci/$co"
     fun hotel(id: Int, ci: String, co: String) = "hotel/$id/$ci/$co"
     fun experiences(service: String, q: String = "", date: String = "") =
@@ -78,7 +79,7 @@ object Routes {
     const val ABOUT = "about"; const val TERMS = "terms"; const val SETTINGS = "settings"; const val NOTIFICATIONS = "notifications"
 
     /** Pages that need a signed-in customer (checkout, payment, tickets, personal pages). */
-    private val protectedPrefixes = listOf(TICKETS, CHECKOUT, "payment/", "payweb/", "payresult/", "ticket/", PROFILE, CHANGE_PASSWORD, BOAT_MY_REQUESTS, SAVED, "expbook/", NOTIFICATIONS, CALL)
+    private val protectedPrefixes = listOf(TICKETS, CHECKOUT, "payment/", "payweb/", "payresult/", "ticket/", "invoice/", "pay-link/", PROFILE, CHANGE_PASSWORD, BOAT_MY_REQUESTS, SAVED, "expbook/", NOTIFICATIONS, CALL)
     fun isProtected(route: String) = protectedPrefixes.any { route == it || route.startsWith(it) }
 }
 
@@ -117,9 +118,8 @@ val tabs = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppRoot(container: AppContainer, deepLink: String?) {
+fun AppRoot(container: AppContainer, deepLink: String?, onDeepLinkHandled: () -> Unit) {
     val nav = rememberNavController()
-    val loggedIn by container.session.loggedIn.collectAsState()
     val localeCode by container.session.language.collectAsState(initial = "en")
     val l10nOverlay by container.l10n.overlay.collectAsState()
     var pendingRoute by remember { mutableStateOf<String?>(null) }
@@ -128,12 +128,17 @@ fun AppRoot(container: AppContainer, deepLink: String?) {
     LaunchedEffect(Unit) {
         container.session.forcedLogout.collectLatest { nav.navigate(Routes.HOME) { popUpTo(0) } }
     }
-    LaunchedEffect(deepLink, loggedIn) { if (deepLink != null && nav.currentDestination?.route != Routes.SPLASH) navigator.go(deepLink) }
 
     ProvideAppLocale(code = localeCode, overlay = l10nOverlay) {
     CompositionLocalProvider(LocalContainer provides container, LocalNav provides navigator) {
         val back by nav.currentBackStackEntryAsState()
         val current = back?.destination?.route
+        LaunchedEffect(deepLink, current) {
+            if (deepLink != null && current != null && current != Routes.SPLASH && current != Routes.LANGUAGE) {
+                navigator.go(deepLink)
+                onDeepLinkHandled()
+            }
+        }
         Scaffold(
             bottomBar = {
                 AnimatedVisibility(
@@ -259,6 +264,9 @@ fun AppRoot(container: AppContainer, deepLink: String?) {
                     PaymentResultScreen(it.arguments!!.getInt("bid"), it.arguments!!.getBoolean("cancelled"))
                 }
                 composable("ticket/{id}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { TicketScreen(it.arguments!!.getInt("id")) }
+                composable("invoice/{id}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { BookingInvoiceScreen(it.arguments!!.getInt("id")) }
+                composable("pay-link/{id}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { PaymentLinkScreen(it.arguments!!.getInt("id")) }
+                composable("merchant/{slug}", arguments = listOf(navArgument("slug") { type = NavType.StringType })) { MerchantLinkScreen(it.arguments!!.getString("slug")!!) }
 
                 composable("hotels/{city}/{ci}/{co}") { e -> val a = e.arguments!!; HotelResultsScreen(a.getString("city")!!, a.getString("ci")!!, a.getString("co")!!) }
                 composable("hotel/{id}/{ci}/{co}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { e ->

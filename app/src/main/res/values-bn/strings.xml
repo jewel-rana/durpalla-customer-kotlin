@@ -63,7 +63,6 @@
     <string name="name_hint_id">আপনার পরিচয়পত্র অনুযায়ী</string>
     <string name="email_optional">ইমেইল (ঐচ্ছিক)</string>
     <string name="otp_verified_chip">OTP সফলভাবে যাচাই হয়েছে</string>
-    <string name="use_otp_instead">OTP দিয়ে সাইন ইন</string>
     <string name="forgot_password">পাসওয়ার্ড ভুলে গেছেন?</string>
     <string name="forgot_password_hint">পাসওয়ার্ড রিসেট করতে একটি কোড পাঠানো হবে</string>
     <string name="reset_password">পাসওয়ার্ড রিসেট</string>
@@ -237,6 +236,7 @@
     <string name="label_items">আইটেম</string>
     <string name="label_pnr">PNR %1$s</string>
     <string name="invoice">ইনভয়েস</string>
+    <string name="invoice_preview_unavailable">ইনভয়েসের প্রিভিউ এখন পাওয়া যাচ্ছে না।</string>
     <string name="download_invoice">ইনভয়েস ডাউনলোড করুন</string>
     <string name="cancel_refund_policy">রিফান্ড অপারেটরের বাতিলকরণ নীতি অনুসরণ করে।</string>
     <string name="confirm">নিশ্চিত করুন</string>
@@ -410,4 +410,5 @@
     <string name="otp_auto_detected">ওটিপি শনাক্ত হয়েছে</string>
     <string name="service_charge_includes">(গেটওয়ে চার্জ, ভ্যাট ও প্ল্যাটফর্ম চার্জ অন্তর্ভুক্ত)</string>
     <string name="verify_email_notifications">ইমেইলে নোটিফিকেশন পেতে আপনার ইমেইল যাচাই করুন।</string>
+    <string name="operator_page">অপারেটর</string>
 </resources>
