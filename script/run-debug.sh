@@ -38,12 +38,34 @@ EOF
   esac
 done
 
-export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
-export PATH="${ANDROID_HOME}/platform-tools:${PATH}"
+configured_sdk=""
+if [[ -f local.properties ]]; then
+  configured_sdk="$(awk '/^sdk[.]dir[[:space:]]*=/ { sub(/^[^=]*=[[:space:]]*/, ""); path=$0 } END {print path}' local.properties)"
+fi
 
-if [[ ! -f local.properties ]] && [[ -n "${ANDROID_HOME:-}" ]]; then
-  echo "sdk.dir=$ANDROID_HOME" > local.properties
-  echo "Wrote local.properties → sdk.dir=$ANDROID_HOME"
+sdk=""
+for candidate in "$configured_sdk" "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$HOME/Library/Android/sdk" "$HOME/Android/Sdk"; do
+  if [[ -n "$candidate" && -d "$candidate" ]]; then
+    sdk="$candidate"
+    break
+  fi
+done
+if [[ -z "$sdk" ]]; then
+  echo "Android SDK not found. Set ANDROID_HOME to the installed SDK directory." >&2
+  exit 1
+fi
+export ANDROID_HOME="$sdk"
+export ANDROID_SDK_ROOT="$sdk"
+export PATH="$sdk/platform-tools:$PATH"
+
+if [[ "$configured_sdk" != "$sdk" ]]; then
+  properties_tmp="$(mktemp local.properties.XXXXXX)"
+  if [[ -f local.properties ]]; then
+    awk '!/^sdk[.]dir[[:space:]]*=/' local.properties > "$properties_tmp"
+  fi
+  printf 'sdk.dir=%s\n' "$sdk" >> "$properties_tmp"
+  mv "$properties_tmp" local.properties
+  echo "Wrote local.properties → sdk.dir=$sdk"
 fi
 
 ADB="$(command -v adb || true)"
@@ -54,11 +76,16 @@ fi
 
 echo "==> Connected devices"
 "$ADB" devices -l
-mapfile -t SERIALS < <("$ADB" devices | awk 'NR>1 && $2=="device" {print $1}')
-if [[ ${#SERIALS[@]} -eq 0 ]]; then
+authorized_serials="$("$ADB" devices | awk 'NR>1 && $2=="device" {print $1}')"
+if [[ -z "$authorized_serials" ]]; then
   echo "No authorized devices/emulators (state=device)." >&2
   exit 1
 fi
+
+SERIALS=()
+while IFS= read -r serial; do
+  SERIALS+=("$serial")
+done <<< "$authorized_serials"
 
 if [[ -n "$SERIAL_FILTER" ]]; then
   FOUND=0

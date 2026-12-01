@@ -1,5 +1,10 @@
 # Active context — durpalla-customer-kotlin
 
+## 2026-11-26 — macOS debug script
+
+- Collect authorized ADB devices with Bash 3-compatible commands.
+- Resolve the installed Android SDK on macOS or Linux and repair a stale SDK path in local.properties before building.
+
 ## 2026-11-26 — Home refresh, checkout totals and profile email
 
 - Home supports pull to refresh. Checkout pins the fare, inclusive service charge, total and confirmation above policy consent.
