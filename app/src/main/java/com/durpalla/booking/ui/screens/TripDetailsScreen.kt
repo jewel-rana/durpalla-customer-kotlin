@@ -59,7 +59,6 @@ class TripDetailsVm(
     val selectedClass = MutableStateFlow("")
     val selectedBoardingId = MutableStateFlow("")
     val busy = MutableStateFlow<Int?>(null)
-    val selectedSeats = MutableStateFlow<List<SeatItem>>(emptyList())
     val snack = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val liveLocked = MutableStateFlow<Set<String>>(emptySet())
     val liveReleased = MutableStateFlow<Set<String>>(emptySet())
@@ -237,27 +236,18 @@ class TripDetailsVm(
         val id = s.itemId ?: return
         val existing = cartStore.items.value.firstOrNull { containsSeat(it, id) }
         if (existing == null && (d.s("book_token") ?: bookToken) != null) {
-            val seats = selectedSeats.value
-            when {
-                cartStore.items.value.any { it.tripId == tripId } ->
-                    snack.tryEmit(AppCtx.str(R.string.release_before_changing_seats))
-                seats.any { it.itemId == id } -> selectedSeats.value = seats.filterNot { it.itemId == id }
-                seats.size >= 4 -> snack.tryEmit(AppCtx.str(R.string.max_supplier_seats))
-                !isLocked(s) -> selectedSeats.value = seats + s
+            val cart = cartStore.items.value
+            if (cart.any { it.tripId != tripId }) {
+                snack.tryEmit(AppCtx.str(R.string.release_before_changing_seats))
+                return
             }
-            return
+            if (cart.sumOf { it.meta.a("selected_item_ids")?.size?.coerceAtLeast(1) ?: 1 } >= 4) {
+                snack.tryEmit(AppCtx.str(R.string.max_supplier_seats))
+                return
+            }
+            if (isLocked(s)) return
         }
         updateHold(listOf(s), d, existing)
-    }
-
-    fun holdSelected(d: JsonObject) {
-        val seats = selectedSeats.value
-        if (busy.value != null || seats.isEmpty()) return
-        if (cartStore.items.value.isNotEmpty()) {
-            snack.tryEmit(AppCtx.str(R.string.release_before_changing_seats))
-            return
-        }
-        updateHold(seats, d)
     }
 
     private fun updateHold(seats: List<SeatItem>, d: JsonObject, existing: CartItem? = null) {
@@ -325,7 +315,6 @@ class TripDetailsVm(
                             totalVat = data.d("total_vat") ?: 0.0,
                         ),
                     )
-                    if (supplier != null) selectedSeats.value = emptyList()
                 }
             } catch (e: Exception) {
                 snack.emit(e.message ?: AppCtx.str(R.string.status_failed))
@@ -350,7 +339,6 @@ fun TripDetailsScreen(tripId: String, type: String, bookToken: String? = null) {
     val selectedBoardingId by vm.selectedBoardingId.collectAsState()
     val cart by c.cart.items.collectAsState()
     val busy by vm.busy.collectAsState()
-    val selectedSeats by vm.selectedSeats.collectAsState()
     vm.liveLocked.collectAsState().value; vm.liveReleased.collectAsState().value
     val snackHost = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.snack.collect { snackHost.showSnackbar(it) } }
@@ -360,21 +348,16 @@ fun TripDetailsScreen(tripId: String, type: String, bookToken: String? = null) {
         topBar = { DTopBar(t(R.string.trip_details), onBack = nav::back) },
         snackbarHost = { SnackbarHost(snackHost) },
         bottomBar = {
-            AnimatedVisibility(mine.isNotEmpty() || selectedSeats.isNotEmpty(), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+            AnimatedVisibility(mine.isNotEmpty(), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                 Surface(shadowElevation = 16.dp) {
                     Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            val labels = if (selectedSeats.isNotEmpty()) selectedSeats.map { it.label }
-                                else mine.flatMap { it.label.split(", ") }
+                            val labels = mine.flatMap { it.label.split(", ") }
                             Text(t(R.string.selected_count, labels.size, labels.joinToString()), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
-                            Text(money(mine.sumOf { it.lineTotal } + selectedSeats.sumOf { it.fare }), style = MaterialTheme.typography.titleLarge, color = Brand.AmberDark, fontWeight = FontWeight.ExtraBold)
+                            Text(money(mine.sumOf { it.lineTotal }), style = MaterialTheme.typography.titleLarge, color = Brand.AmberDark, fontWeight = FontWeight.ExtraBold)
                         }
-                        if (selectedSeats.isNotEmpty()) {
-                            GradientButton(t(R.string.hold_selected_seats), Modifier.width(190.dp), loading = busy != null) {
-                                (state as? Load.Ok)?.value?.let(vm::holdSelected)
-                            }
-                        } else {
-                            GradientButton(t(R.string.continue_checkout), Modifier.width(190.dp)) { nav.go(Routes.CHECKOUT) }
+                        GradientButton(t(R.string.continue_checkout), Modifier.width(190.dp), enabled = busy == null) {
+                            nav.go(Routes.CHECKOUT)
                         }
                     }
                 }
@@ -504,11 +487,10 @@ fun TripDetailsScreen(tripId: String, type: String, bookToken: String? = null) {
                                                         // Invisible cell spacer (no border, no background)
                                                         Spacer(Modifier.size(58.dp))
                                                     } else {
-                                                        val selectedForHold = selectedSeats.any { it.itemId == item.itemId }
                                                         SeatCell(
                                                             s = item,
-                                                            selected = selectedForHold || mine.any { vm.containsSeat(it, item.itemId) },
-                                                            locked = !selectedForHold && vm.isLocked(item),
+                                                            selected = mine.any { vm.containsSeat(it, item.itemId) },
+                                                            locked = vm.isLocked(item),
                                                             busy = busy == item.itemId,
                                                         ) { vm.toggle(item, d) }
                                                     }

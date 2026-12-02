@@ -378,6 +378,12 @@ fun TicketScreen(id: Int) {
                         }
                     }
 
+                    if (dataObj.b("supplier_confirmation_pending")) {
+                        item {
+                            Text(t(R.string.supplier_confirmation_pending), color = Brand.Muted)
+                        }
+                    }
+
                     if (dataObj.o("supplier_policies") != null) {
                         item { SupplierPolicyLinks(dataObj.o("supplier_policies")) }
                     }

@@ -3,6 +3,7 @@
 Target: Flutter master `@8ee2bed`. Tracker detail: `MASTER_PORT_TODOS.md`.
 
 ## Done
+- **Immediate Paribahan seat holds (2026-12-02)**: Tap a Paribahan seat to hold it immediately. Checkout groups same-trip holds and shows when supplier confirmation is pending.
 - **Release Build & Signing Configuration (2026-11-30)**: Configured release signing from Flutter's `upload-keystore.jks` and `key.properties`. Upgraded `versionCode` to 8 for app installation updates. Produced signed release APK and AAB bundle.
 - **Supplier customer policies (2026-11-26)**: Display supplier terms and cancellation policy links on trip details, checkout, payment and ticket details when configured.
 - **Booked seat AC label (2026-11-26)**: Show AC or Non-AC on ticket items only when the gateway provides an explicit flag.

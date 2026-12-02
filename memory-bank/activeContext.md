@@ -1,5 +1,9 @@
 # Active context — durpalla-customer-kotlin
 
+## 2026-12-02 — Immediate Paribahan seat holds
+
+- Tap a Paribahan seat to hold it immediately. Checkout groups same-trip holds and shows when supplier confirmation is pending.
+
 ## 2026-11-30 — Google Play release media
 - Captured Dhaka → Barishal bus search, Green Line results for 1–2 December 2026, and the seat map from the connected customer app. Prepared the listing icon, feature graphic, route preview, and Play Console instructions in the release delivery folder.
 - Verified the version-code 8 release APK targets API 35. Google Play requires API 36 for new phone app and update submissions. The sandbox checkout recording and driver-calling declaration evidence require separate verification.

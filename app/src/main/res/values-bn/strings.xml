@@ -114,6 +114,7 @@
     <string name="cancel_payment_body">এখন বের হলে পেমেন্ট সম্পূর্ণ নাও হতে পারে।</string>
     <string name="stay">থাকুন</string>
     <string name="leave">বের হন</string>
+    <string name="supplier_confirmation_pending">পেমেন্ট পাওয়া গেছে। সরবরাহকারীর কাছে আপনার সিটগুলো নিশ্চিত করা হচ্ছে।</string>
     <string name="payment_confirmation_pending">পেমেন্ট নিশ্চিতকরণের অপেক্ষায় আছে</string>
     <string name="check_payment_again">পেমেন্ট আবার যাচাই করুন</string>
     <string name="payment_success">পেমেন্ট সফল</string>
