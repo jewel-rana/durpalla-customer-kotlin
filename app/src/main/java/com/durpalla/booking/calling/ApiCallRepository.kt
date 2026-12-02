@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -42,13 +45,14 @@ class ApiCallRepository(
     private var watchJob: Job? = null
     private var missJob: Job? = null
     private var startedAt = 0L
+    private val incomingLock = Mutex()
     private var lastSeenOfferSdp: String? = null
     private var lastLocalOfferSdp: String? = null
     private var lastSeenAnswerSdp: String? = null
     private var asCallerFlag = false
 
     private fun userId(): String =
-        sessionStore.user.value.str("id", "_id", default = sessionStore.token?.take(12) ?: "customer")
+        sessionStore.user.value.str("id", "_id")
 
     override fun logForTrip(tripId: Int): Flow<List<CallLogEntry>> =
         callLog.map { it.filter { e -> e.tripId == tripId } }
@@ -98,7 +102,7 @@ class ApiCallRepository(
                 signaling.setOffer(callId, offer)
             }
             // Caller joins Agora with create-response credentials (no separate token fetch).
-            CallProvider.AGORA -> transport!!.startOutgoing(callId)
+            CallProvider.AGORA -> joinAgora(callId, outgoing = true)
         }
         watchRemote(callId, asCaller = true, provider = provider)
         armMissTimer(callId, driverName, tripId, asCaller = true)
@@ -110,14 +114,16 @@ class ApiCallRepository(
         tripId: Int,
         callerName: String,
         provider: CallProvider,
-    ) {
+    ) = incomingLock.withLock {
+        if (_session.value?.callId == callId) return@withLock
+        FirebaseCallAuth.ensureSignedIn(api, userId())
+        if (withTimeoutOrNull(5_000) { signaling.isRinging(callId) } != true) return@withLock
         val cur = _session.value
-        if (cur != null && cur.status.isActive && cur.callId != callId) {
+        if (cur != null && cur.status.isActive) {
             runCatching { api.postJson("calls/$callId/decline", jsonOf()) }
-            return
+            return@withLock
         }
         disposeMedia()
-        FirebaseCallAuth.ensureSignedIn(api, userId())
         startedAt = System.currentTimeMillis()
         _session.value = CallSession(
             callId = callId,
@@ -134,10 +140,9 @@ class ApiCallRepository(
         watchRemote(callId, asCaller = false, provider = provider)
     }
 
-    override suspend fun onRemoteEnded(callId: String, status: CallStatus) {
-        val cur = _session.value ?: return
-        if (cur.callId != callId) return
-        if (!status.isTerminal) return
+    override suspend fun onRemoteEnded(callId: String, status: CallStatus) = incomingLock.withLock {
+        val cur = _session.value ?: return@withLock
+        if (cur.callId != callId || !status.isTerminal) return@withLock
         finish(status, endedBy = cur.endedBy, reason = cur.reason)
     }
 
@@ -145,7 +150,7 @@ class ApiCallRepository(
         val s = _session.value ?: return
         FirebaseCallAuth.ensureSignedIn(api, userId())
         val res = api.postJson("calls/${s.callId}/accept", jsonOf())
-        runCatching { CallApiErrors.requireCallSuccess(res) }
+        CallApiErrors.requireCallSuccess(res)
         val media = runCatching { CallMediaPayload.parse(res, fallbackCallId = s.callId) }.getOrNull()
         if (media != null) {
             if (_session.value?.provider != media.provider) {
@@ -173,9 +178,19 @@ class ApiCallRepository(
                 }
             }
             // Callee joins Agora with accept-response credentials.
-            CallProvider.AGORA -> transport!!.startIncoming(s.callId)
+            CallProvider.AGORA -> joinAgora(s.callId, outgoing = false)
         }
         update(CallStatus.ACCEPTED, answeredAt = System.currentTimeMillis())
+    }
+
+    private suspend fun joinAgora(callId: String, outgoing: Boolean) {
+        try {
+            val media = checkNotNull(transport)
+            if (outgoing) media.startOutgoing(callId) else media.startIncoming(callId)
+        } catch (error: IllegalStateException) {
+            if (_session.value?.callId == callId) end(CallEndReason.FAILED)
+            throw error
+        }
     }
 
     override suspend fun decline(reason: String) {

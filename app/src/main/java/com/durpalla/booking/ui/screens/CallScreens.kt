@@ -2,6 +2,7 @@ package com.durpalla.booking.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -33,6 +34,7 @@ import com.durpalla.booking.core.str
 import com.durpalla.booking.ui.nav.LocalContainer
 import com.durpalla.booking.ui.nav.LocalNav
 import com.durpalla.booking.ui.theme.Brand
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -63,6 +65,45 @@ fun OutgoingCallScreen() {
     }
 
     val s = session
+    if (s != null && !s.isOutgoing && s.status == CallStatus.RINGING) {
+        val context = LocalContext.current
+        var responding by remember(s.callId) { mutableStateOf(false) }
+        fun respond(action: suspend () -> Unit) {
+            val current = c.calls.session.value
+            if (responding || current?.callId != s.callId || current.status != CallStatus.RINGING) return
+            responding = true
+            scope.launch {
+                try {
+                    action()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    Toast.makeText(context, R.string.err_could_not_start_call, Toast.LENGTH_SHORT).show()
+                } finally {
+                    responding = false
+                }
+            }
+        }
+        val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                respond { c.calls.accept() }
+            } else {
+                Toast.makeText(context, R.string.call_mic_permission, Toast.LENGTH_SHORT).show()
+            }
+        }
+        IncomingCallScreen(
+            peerName = s.peerName,
+            onAccept = {
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    respond { c.calls.accept() }
+                } else {
+                    micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            },
+            onDecline = { respond { c.calls.decline(reason = "declined") } },
+        )
+        return
+    }
     Box(
         Modifier
             .fillMaxSize()

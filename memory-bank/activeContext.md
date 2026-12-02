@@ -1,5 +1,18 @@
 # Active context — durpalla-customer-kotlin
 
+## 2026-12-03 — Incoming controls on the call route
+
+- Show the shared Answer and Decline controls when the customer call route sees an incoming ringing session. Require microphone permission before answering.
+
+## 2026-12-03 — Delayed incoming call alerts
+
+- Verify the call is still ringing against Firestore before posting an alert. Use one alert path for FCM and Pusher and require successful API acceptance before joining.
+- Reuse Firebase authentication using the gateway's prefixed customer UID.
+
+## 2026-12-03 — Agora audio routing
+
+- Let Agora manage earpiece and speaker routing for voice calls and surface immediate channel join failures.
+
 ## 2026-12-02 — Home launch photo
 
 - Use the Green Line water bus photo from Durpalla Web as the home hero image.

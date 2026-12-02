@@ -5,7 +5,6 @@ import com.durpalla.booking.ui.nav.CustomerLinks
 import com.durpalla.booking.ui.nav.Routes
 import com.durpalla.booking.DurpallaApp
 import com.durpalla.booking.R
-import com.durpalla.booking.calling.CallNotifications
 import com.durpalla.booking.calling.CallStatus
 import com.durpalla.booking.calling.IncomingCallPayload
 import com.durpalla.booking.core.LooseJson
@@ -31,8 +30,6 @@ class DurpallaMessagingService : FirebaseMessagingService() {
                     app.container.calls.handleIncoming(
                         call.callId, call.tripIdInt, call.callerName, call.provider,
                     )
-                }.onSuccess {
-                    CallNotifications.showIncoming(app, call.callId, call.tripIdInt, call.callerName)
                 }.onFailure {
                     android.util.Log.e("DurpallaCalls", "Could not initialize incoming call", it)
                 }
@@ -48,7 +45,6 @@ class DurpallaMessagingService : FirebaseMessagingService() {
             app.container.appScope.launch {
                 app.container.calls.onRemoteEnded(callId, status)
             }
-            CallNotifications.cancelIncoming(this)
             return
         }
 

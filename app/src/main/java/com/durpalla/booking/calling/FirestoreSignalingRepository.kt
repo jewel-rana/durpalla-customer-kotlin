@@ -3,6 +3,7 @@ package com.durpalla.booking.calling
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -18,6 +19,9 @@ class FirestoreSignalingRepository(
 ) : SignalingRepository {
 
     private fun callRef(callId: String) = db.collection("calls").document(callId)
+
+    override suspend fun isRinging(callId: String): Boolean =
+        callRef(callId).get(Source.SERVER).await().getString("status") == CallStatus.RINGING.wire
 
     override fun observeCall(callId: String): Flow<SignalingSnapshot> = callbackFlow {
         val reg = callRef(callId).addSnapshotListener { snap, err ->

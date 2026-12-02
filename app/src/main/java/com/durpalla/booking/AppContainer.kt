@@ -2,7 +2,6 @@ package com.durpalla.booking
 
 import android.content.Context
 import com.durpalla.booking.calling.ApiCallRepository
-import com.durpalla.booking.calling.CallNotifications
 import com.durpalla.booking.calling.CallRepository
 import com.durpalla.booking.calling.CallStatus
 import com.durpalla.booking.calling.FirestoreSignalingRepository
@@ -107,8 +106,6 @@ class AppContainer(context: Context) {
                             calls.handleIncoming(
                                 call.callId, call.tripIdInt, call.callerName, call.provider,
                             )
-                        }.onSuccess {
-                            CallNotifications.showIncoming(appContext, call.callId, call.tripIdInt, call.callerName)
                         }.onFailure {
                             android.util.Log.e("DurpallaCalls", "Could not initialize incoming call", it)
                         }
@@ -119,7 +116,6 @@ class AppContainer(context: Context) {
                             e.data.s("status") ?: e.name.removePrefix("call."),
                         ).takeIf { it.isTerminal } ?: CallStatus.ENDED
                         calls.onRemoteEnded(callId, status)
-                        CallNotifications.cancelIncoming(appContext)
                     }
                 }
             }

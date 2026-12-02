@@ -49,6 +49,11 @@ class IncomingCallActivity : ComponentActivity() {
                         return@LaunchedEffect
                     }
                 }
+                val current = container.calls.session.value
+                if (current?.callId != callId || current.status != CallStatus.RINGING) {
+                    finish()
+                    return@LaunchedEffect
+                }
                 if (autoAccept) tryAccept(container)
             }
             LaunchedEffect(pendingAccept) {

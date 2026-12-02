@@ -1,6 +1,7 @@
 package com.durpalla.booking.calling
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /**
  * Firestore `calls/{callId}` signaling.
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
  */
 interface SignalingRepository {
     fun observeCall(callId: String): Flow<SignalingSnapshot>
+    suspend fun isRinging(callId: String): Boolean = observeCall(callId).first().status == CallStatus.RINGING
 
     suspend fun createCallDoc(
         callId: String,

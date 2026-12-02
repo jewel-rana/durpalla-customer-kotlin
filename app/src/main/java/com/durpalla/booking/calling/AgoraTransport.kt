@@ -1,9 +1,10 @@
 package com.durpalla.booking.calling
 
 import android.content.Context
-import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.util.Log
 import com.durpalla.booking.data.net.ApiClient
 import io.agora.rtc2.ChannelMediaOptions
@@ -19,7 +20,7 @@ import kotlinx.coroutines.launch
  * (no separate token fetch at call start). Renewal: `POST /calls/{id}/token`.
  *
  * Caller joins right after POST /calls; callee joins after accept.
- * COMMUNICATION + SPEECH_STANDARD + CHATROOM;
+ * COMMUNICATION + SPEECH_STANDARD, with audio routing managed by Agora;
  * weak hint from network quality (≥ BAD) and rtc stats (loss ≥ 5% or lastmile RTT ≥ 400ms),
  * cleared after 3 good samples.
  */
@@ -38,8 +39,6 @@ class AgoraTransport(
     private var renewStopped = false
     private var weakHint = false
     private var goodStreak = 0
-    private var audioModeBefore = AudioManager.MODE_NORMAL
-    private var speakerBefore = false
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val handler = object : IRtcEngineEventHandler() {
@@ -115,7 +114,6 @@ class AgoraTransport(
 
     override suspend fun prepare(asCaller: Boolean, callbacks: CallTransportCallbacks) {
         this.callbacks = callbacks
-        enterCommunicationMode()
     }
 
     override suspend fun startOutgoing(callId: String): SdpPayload? {
@@ -133,13 +131,9 @@ class AgoraTransport(
         val creds = initialCredentials
             ?: error("agora credentials missing from create/accept response")
         if (creds.appId.isBlank()) error("agora block missing appId")
-        mainHandler.post {
+        withContext(Dispatchers.Main.immediate) {
             ensureEngine(creds.appId)
-            val eng = engine ?: return@post
-            eng.setAudioProfile(
-                Constants.AUDIO_PROFILE_SPEECH_STANDARD,
-                Constants.AUDIO_SCENARIO_CHATROOM,
-            )
+            val eng = checkNotNull(engine)
             val options = ChannelMediaOptions().apply {
                 channelProfile = Constants.CHANNEL_PROFILE_COMMUNICATION
                 clientRoleType = Constants.CLIENT_ROLE_BROADCASTER
@@ -149,7 +143,7 @@ class AgoraTransport(
             }
             val channel = AgoraCredentials.resolveChannel(creds, callId)
             val code = eng.joinChannel(creds.token, channel, creds.uid, options)
-            if (code != 0) Log.w(TAG, "joinChannel returned $code")
+            check(code == 0) { "Could not join Agora channel ($code)" }
         }
     }
 
@@ -160,10 +154,11 @@ class AgoraTransport(
             mAppId = appId
             mEventHandler = handler
             mChannelProfile = Constants.CHANNEL_PROFILE_COMMUNICATION
-            mAudioScenario = Constants.AUDIO_SCENARIO_CHATROOM
+            mAudioScenario = Constants.AUDIO_SCENARIO_DEFAULT
         }
         engine = RtcEngine.create(config)
         engine?.enableAudio()
+        engine?.setAudioProfile(Constants.AUDIO_PROFILE_SPEECH_STANDARD)
         engine?.setDefaultAudioRoutetoSpeakerphone(false)
     }
 
@@ -172,9 +167,6 @@ class AgoraTransport(
     }
 
     override fun setSpeaker(on: Boolean) {
-        val am = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        am.mode = AudioManager.MODE_IN_COMMUNICATION
-        am.isSpeakerphoneOn = on
         engine?.setEnableSpeakerphone(on)
     }
 
@@ -190,21 +182,6 @@ class AgoraTransport(
         goodStreak = 0
         if (weakHint) callbacks.onWeakConnection(false)
         weakHint = false
-        restoreAudioMode()
-    }
-
-    private fun enterCommunicationMode() {
-        val am = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        audioModeBefore = am.mode
-        speakerBefore = am.isSpeakerphoneOn
-        am.mode = AudioManager.MODE_IN_COMMUNICATION
-        am.isSpeakerphoneOn = false
-    }
-
-    private fun restoreAudioMode() {
-        val am = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        am.isSpeakerphoneOn = speakerBefore
-        am.mode = AudioManager.MODE_NORMAL
     }
 
     companion object {
