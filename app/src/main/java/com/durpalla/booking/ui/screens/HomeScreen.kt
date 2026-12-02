@@ -161,7 +161,7 @@ fun HomeScreen() {
         ) {
             item {
                 Box(Modifier.fillMaxWidth().height(240.dp)) {
-                    PhotoBox(null, R.drawable.photo_launch, Modifier.matchParentSize())
+                    PhotoBox(null, R.drawable.home_hero_launch, Modifier.matchParentSize())
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Brand.Navy.copy(.55f), Brand.Navy.copy(.92f)))))
                     Column(
                         Modifier

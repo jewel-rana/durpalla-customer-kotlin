@@ -1,5 +1,9 @@
 # Active context — durpalla-customer-kotlin
 
+## 2026-12-02 — Home launch photo
+
+- Use the Green Line water bus photo from Durpalla Web as the home hero image.
+
 ## 2026-12-02 — Boat bid and cancellation confirmation
 
 - Open the selected bid from an actionable customer push and confirm acceptance or decline there. Confirm trip request cancellation before sending it.
