@@ -34,3 +34,9 @@ Minimize tokens. Prefer reuse over discovery.
 2. **Pull before edit** — Before the first edit in any task, pull from the remote branch first (`git pull`, then `git pull origin master`). Do not start edits until the pull succeeds.
 3. **Update always** — After meaningful work, update `memory-bank/activeContext.md` (and `progress.md` when applicable) in the same session.
 4. **Synced rules** — Full rule details live in `.cursor/rules/*.mdc` and `.agents/rules/*.md`.
+
+## Production code and secrets
+
+- Write secure, production-grade code. Follow the application's established conventions and verify changes through their normal entry points.
+- Never hardcode or commit secrets, including API keys, certificates, passwords, and private tokens. Load secrets from a secret manager or runtime environment, and use placeholders in tracked examples.
+- Keep server credentials out of client builds, logs, and test fixtures. Use short-lived, scoped tokens when clients need access to a protected service.

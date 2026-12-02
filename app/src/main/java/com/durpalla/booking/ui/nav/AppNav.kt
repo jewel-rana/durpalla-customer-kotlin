@@ -73,6 +73,9 @@ object Routes {
         "boat/$id/${Uri.encode(starts)}/${Uri.encode(ends)}"
     fun boatCustomTrip() = "boatcustom"
     const val BOAT_MY_REQUESTS = "boatrequests"
+    fun boatRequestDetails(id: Int) = "$BOAT_MY_REQUESTS/$id"
+    fun boatBidAction(requestId: Int, bidId: Int, action: String) =
+        "${boatRequestDetails(requestId)}?bidId=$bidId&bidAction=${Uri.encode(action)}"
     const val CHANGE_PASSWORD = "changepassword"
     const val CALL = "call"
     const val PROFILE = "profile"; const val SAVED = "saved"; const val SUPPORT = "support"; const val FAQ = "faq"
@@ -314,6 +317,17 @@ fun AppRoot(container: AppContainer, deepLink: String?, onDeepLinkHandled: () ->
                 }
                 composable("boatcustom") { BoatCustomTripScreen() }
                 composable(Routes.BOAT_MY_REQUESTS) { BoatMyTripRequestsScreen() }
+                composable(
+                    "${Routes.BOAT_MY_REQUESTS}/{id}?bidId={bidId}&bidAction={bidAction}",
+                    arguments = listOf(
+                        navArgument("id") { type = NavType.IntType },
+                        navArgument("bidId") { type = NavType.IntType; defaultValue = 0 },
+                        navArgument("bidAction") { defaultValue = "" },
+                    ),
+                ) {
+                    val args = requireNotNull(it.arguments)
+                    BoatTripRequestDetailsScreen(args.getInt("id"), args.getInt("bidId"), args.getString("bidAction").orEmpty())
+                }
                 composable(Routes.CALL) { OutgoingCallScreen() }
 
                 composable(Routes.PROFILE) { ProfileScreen() }

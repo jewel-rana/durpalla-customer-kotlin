@@ -412,4 +412,20 @@
     <string name="service_charge_includes">(গেটওয়ে চার্জ, ভ্যাট ও প্ল্যাটফর্ম চার্জ অন্তর্ভুক্ত)</string>
     <string name="verify_email_notifications">ইমেইলে নোটিফিকেশন পেতে আপনার ইমেইল যাচাই করুন।</string>
     <string name="operator_page">অপারেটর</string>
+    <string name="boat_no_bids_yet">এখনও কোনো বিড আসেনি</string>
+    <string name="boat_refresh_bids">বিড রিফ্রেশ করুন</string>
+    <string name="boat_destination">গন্তব্য</string>
+    <string name="boat_other_stops">মাঝের স্টপেজ</string>
+    <string name="boat_select_stop">স্টপেজ বেছে নিন</string>
+    <string name="boat_stop_unavailable">স্টপেজ পাওয়া যায়নি</string>
+    <string name="boat_route_unavailable">ট্রিপের অনুরোধ করতে অন্তত দুটি স্টপেজ প্রয়োজন।</string>
+    <string name="boat_start_future">যাত্রার জন্য ভবিষ্যতের একটি সময় বেছে নিন।</string>
+    <string name="decline_bid">বিড প্রত্যাখ্যান করুন</string>
+    <string name="err_decline_bid_failed">বিডটি প্রত্যাখ্যান করা যায়নি। আবার চেষ্টা করুন।</string>
+    <string name="boat_bid_notification_title">নৌযাত্রার নতুন বিড</string>
+    <string name="boat_bid_notification_body">ট্রিপের অনুরোধ #%1$d এর অফারটি দেখুন।</string>
+    <string name="boat_accept_bid_confirm">এই অফারটি বেছে নিয়ে পেমেন্টে যাবেন?</string>
+    <string name="boat_decline_bid_confirm">এই অফারটি প্রত্যাখ্যান করবেন? অন্য বিডের জন্য অনুরোধটি খোলা থাকবে।</string>
+    <string name="boat_cancel_request_confirm">ট্রিপের অনুরোধ বাতিল করে এর বিডগুলো বন্ধ করবেন?</string>
+    <string name="boat_cancel_request_failed">ট্রিপের অনুরোধটি বাতিল করা যায়নি। আবার চেষ্টা করুন।</string>
 </resources>

@@ -1,5 +1,29 @@
 # Active context — durpalla-customer-kotlin
 
+## 2026-12-02 — Boat bid and cancellation confirmation
+
+- Open the selected bid from an actionable customer push and confirm acceptance or decline there. Confirm trip request cancellation before sending it.
+
+## 2026-12-02 — Future custom boat departures
+
+- Default to tomorrow once 9 AM has passed in Dhaka and validate that the selected departure is still in the future before submitting.
+
+## 2026-12-02 — Custom boat route and bids
+
+- Choose boarding, destination, and optional stops before requesting bids. Open a dedicated details screen to review the route, refresh offers, and accept one bid.
+
+## 2026-12-02 — Custom boat trip details
+
+- Load request details and bids together. Show loading, retry, and no-bid states, and use the linked driver trip ID for calling.
+
+## 2026-12-02 — Custom trip submission
+
+- Open My trip requests after successful submission so customers can see the newly opened request before drivers bid.
+
+## 2026-12-02 — Production code and secrets
+
+- Added agent rules for secure, production-grade code and runtime secret handling.
+
 ## 2026-12-02 — Immediate Paribahan seat holds
 
 - Tap a Paribahan seat to hold it immediately. Checkout groups same-trip holds and shows when supplier confirmation is pending.

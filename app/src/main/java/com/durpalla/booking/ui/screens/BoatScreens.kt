@@ -27,10 +27,13 @@ import com.durpalla.booking.ui.nav.Routes
 import com.durpalla.booking.ui.theme.Brand
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import androidx.compose.ui.graphics.Color
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -232,16 +235,18 @@ fun BoatCustomTripScreen() {
     val vm = rememberLoad("boat-stoppages") { c.boats.stoppages() }
     val state by vm.state.collectAsState()
     var selected by remember { mutableStateOf(setOf<Int>()) }
-    var tripDate by remember { mutableStateOf(todayIso()) }
+    var boardingId by remember { mutableStateOf<Int?>(null) }
+    var destinationId by remember { mutableStateOf<Int?>(null) }
+    var tripDate by remember {
+        val now = LocalDateTime.now(ZoneId.of("Asia/Dhaka"))
+        mutableStateOf(now.toLocalDate().plusDays(if (now.hour >= 9) 1 else 0).toString())
+    }
     var startHour by remember { mutableIntStateOf(9) }
     var endHour by remember { mutableIntStateOf(18) }
     var guests by remember { mutableIntStateOf(4) }
     var notes by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
-    var requestId by remember { mutableStateOf<Int?>(null) }
-    var bids by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
-    var acceptedBidIds by remember { mutableStateOf(setOf<Int>()) }
     val scope = rememberCoroutineScope()
     val serviceHoursErr = t(R.string.boat_service_hours_blocked)
 
@@ -288,18 +293,32 @@ fun BoatCustomTripScreen() {
             if (!BoatServiceHours.isWithinServiceHours(startHour, endHour)) {
                 Text(serviceHoursErr, color = Brand.Error, style = MaterialTheme.typography.bodySmall)
             }
-            Text(t(R.string.pick_stoppage), style = MaterialTheme.typography.titleMedium)
             when (val s = state) {
                 Load.Loading -> LoadingList(2)
                 is Load.Err -> ErrorState(s.message) { vm.reload() }
-                is Load.Ok -> s.value.forEach { st ->
-                    val id = st.i("id") ?: return@forEach
-                    val name = st.str("name", "title")
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(selected.contains(id), {
-                            selected = if (it) selected + id else selected - id
-                        })
-                        Text(name)
+                is Load.Ok -> {
+                    val stops = s.value.mapNotNull { stop -> stop.i("id")?.let { it to stop.str("name", "title") } }
+                    if (stops.size < 2) {
+                        Text(t(R.string.boat_route_unavailable))
+                    } else {
+                        BoatStopPicker(t(R.string.boarding_point), stops.filter { it.first != destinationId }, boardingId) {
+                            boardingId = it
+                            selected = selected - it
+                        }
+                        BoatStopPicker(t(R.string.boat_destination), stops.filter { it.first != boardingId }, destinationId) {
+                            destinationId = it
+                            selected = selected - it
+                        }
+                        val intermediateStops = stops.filter { it.first != boardingId && it.first != destinationId }
+                        if (boardingId != null && destinationId != null && intermediateStops.isNotEmpty()) {
+                            Text(t(R.string.boat_other_stops), style = MaterialTheme.typography.titleMedium)
+                            intermediateStops.forEach { (id, name) ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(id in selected, { selected = if (it) selected + id else selected - id })
+                                    Text(name)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -314,40 +333,56 @@ fun BoatCustomTripScreen() {
             GradientButton(
                 t(R.string.request_bids),
                 Modifier.fillMaxWidth(),
-                enabled = selected.isNotEmpty() && BoatServiceHours.isWithinServiceHours(startHour, endHour),
+                enabled = boardingId != null && destinationId != null && BoatServiceHours.isWithinServiceHours(startHour, endHour),
                 loading = loading,
             ) {
                 if (!nav.ensureAuth(Routes.boatCustomTrip())) return@GradientButton
+                val boarding = boardingId ?: return@GradientButton
+                val destination = destinationId ?: return@GradientButton
                 if (!BoatServiceHours.isWithinServiceHours(startHour, endHour)) {
                     err = serviceHoursErr
                     return@GradientButton
                 }
-                val starts = LocalDate.parse(tripDate).atTime(startHour, 0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-                val ends = LocalDate.parse(tripDate).atTime(endHour, 0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                val date = LocalDate.parse(tripDate)
+                val start = date.atTime(startHour, 0)
+                if (!start.isAfter(LocalDateTime.now(ZoneId.of("Asia/Dhaka")))) {
+                    err = AppCtx.str(R.string.boat_start_future)
+                    return@GradientButton
+                }
+                val starts = start.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                val ends = date.atTime(endHour, 0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
                 scope.launch {
                     loading = true
                     err = null
                     runCatching {
-                        c.boats.createTripRequest(selected.toList(), starts, ends, guests, notes.ifBlank { null })
-                    }.onSuccess { r ->
-                        requestId = r.o("data").i("id") ?: r.i("id")
-                        requestId?.let { bids = c.boats.bids(it) }
+                        c.boats.createTripRequest(listOf(boarding) + selected + destination, starts, ends, guests, notes.ifBlank { null })
+                    }.onSuccess { response ->
+                        val id = response.o("data").i("id") ?: response.i("id")
+                        nav.go(id?.let(Routes::boatRequestDetails) ?: Routes.BOAT_MY_REQUESTS)
                     }.onFailure { err = it.message }
                     loading = false
                 }
             }
-            if (bids.isNotEmpty()) {
-                BoatBidsList(
-                    requestId = requestId,
-                    bids = bids,
-                    acceptedBidIds = acceptedBidIds,
-                    onAccepted = { bidId, bookingId, amt ->
-                        acceptedBidIds = acceptedBidIds + bidId
-                        nav.go(Routes.payment(bookingId, amt))
-                    },
-                    onMockAccepted = { bidId -> acceptedBidIds = acceptedBidIds + bidId },
-                    onError = { err = it },
-                )
+        }
+    }
+}
+
+@Composable
+private fun BoatStopPicker(label: String, stops: List<Pair<Int, String>>, selected: Int?, onSelect: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        Box {
+            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stops.firstOrNull { it.first == selected }?.second ?: t(R.string.boat_select_stop))
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                stops.forEach { (id, name) ->
+                    DropdownMenuItem(text = { Text(name) }, onClick = {
+                        onSelect(id)
+                        expanded = false
+                    })
+                }
             }
         }
     }
@@ -428,12 +463,34 @@ fun BoatMyTripRequestsScreen() {
     val nav = LocalNav.current
     val vm = rememberLoad("my-boat-requests") { c.boats.listTripRequests() }
     val state by vm.state.collectAsState()
-    var selectedReqId by remember { mutableStateOf<Int?>(null) }
-    var detail by remember { mutableStateOf<JsonObject?>(null) }
-    var bids by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
-    var acceptedBidIds by remember { mutableStateOf(setOf<Int>()) }
-    var err by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    var cancelTarget by remember { mutableStateOf<Int?>(null) }
+    var cancelling by remember { mutableStateOf(false) }
+    var cancelError by remember { mutableStateOf<String?>(null) }
+    val cancelFailed = t(R.string.boat_cancel_request_failed)
+    cancelTarget?.let { requestId ->
+        AlertDialog(
+            onDismissRequest = { if (!cancelling) cancelTarget = null },
+            title = { Text(t(R.string.cancel_request)) },
+            text = { Text(cancelError ?: t(R.string.boat_cancel_request_confirm)) },
+            confirmButton = {
+                TextButton(enabled = !cancelling, onClick = {
+                    scope.launch {
+                        cancelling = true
+                        cancelError = null
+                        runCatching { c.boats.cancelTripRequest(requestId) }
+                            .onSuccess { cancelTarget = null; vm.reload() }
+                            .onFailure { cancelError = it.message ?: cancelFailed }
+                        cancelling = false
+                    }
+                }) { Text(t(R.string.confirm)) }
+            },
+            dismissButton = {
+                TextButton(enabled = !cancelling, onClick = { cancelTarget = null }) { Text(t(R.string.cancel)) }
+            },
+        )
+    }
+
 
     Scaffold(topBar = { DTopBar(t(R.string.my_trip_requests), onBack = nav::back) }) { pad ->
         Box(Modifier.padding(pad)) {
@@ -450,7 +507,6 @@ fun BoatMyTripRequestsScreen() {
                         val ends = req.str("ends_at", "end_date")
                         val expiresAt = req.str("expires_at", "expiry_time")
                         val guests = req.i("guests") ?: 1
-                        val isExpanded = selectedReqId == reqId
 
                         val startDt = parseDateTimeOrNull(starts)
                         val endDt = parseDateTimeOrNull(ends)
@@ -471,19 +527,7 @@ fun BoatMyTripRequestsScreen() {
                             else -> rawStatus.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
                         }
 
-                        SoftCard(
-                            onClick = {
-                                if (isExpanded) {
-                                    selectedReqId = null
-                                } else {
-                                    selectedReqId = reqId
-                                    scope.launch {
-                                        detail = runCatching { c.boats.tripRequest(reqId) }.getOrNull()
-                                        bids = runCatching { c.boats.bids(reqId) }.getOrDefault(emptyList())
-                                    }
-                                }
-                            },
-                        ) {
+                        SoftCard(onClick = { nav.go(Routes.boatRequestDetails(reqId)) }) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     val dateTimeLabel = formatHumanDateTime(starts, ends)
@@ -509,33 +553,13 @@ fun BoatMyTripRequestsScreen() {
                                 Text("${t(R.string.guests)}: $guests • ${req.str("notes")}", color = Brand.Muted, style = MaterialTheme.typography.bodySmall)
                                 if (!isCancelled && !isExpired && !isAwarded && rawStatus == "open") {
                                     TextButton(
-                                        onClick = {
-                                            scope.launch {
-                                                runCatching { c.boats.cancelTripRequest(reqId) }
-                                                vm.reload()
-                                            }
-                                        },
+                                        onClick = { cancelError = null; cancelTarget = reqId },
                                     ) {
                                         Text(t(R.string.cancel_request), color = Brand.Error)
                                     }
                                 }
-                                if (isExpanded) {
-                                    detail?.a("stoppages")?.objects()?.map { it.str("name") }?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }?.let { stNames ->
-                                        Text(stNames.joinToString(" → "), style = MaterialTheme.typography.bodySmall, color = Brand.Primary)
-                                    }
-                                    err?.let { Text(it, color = Brand.Error) }
-                                    BoatBidsList(
-                                        requestId = reqId,
-                                        bids = bids,
-                                        acceptedBidIds = acceptedBidIds,
-                                        canAccept = !isCancelled && !isExpired && !isAwarded,
-                                        onAccepted = { bidId, bookingId, amt ->
-                                            acceptedBidIds = acceptedBidIds + bidId
-                                            nav.go(Routes.payment(bookingId, amt))
-                                        },
-                                        onMockAccepted = { bidId -> acceptedBidIds = acceptedBidIds + bidId },
-                                        onError = { err = it },
-                                    )
+                                TextButton(onClick = { nav.go(Routes.boatRequestDetails(reqId)) }) {
+                                    Text(t(R.string.trip_details))
                                 }
                             }
                         }
@@ -547,69 +571,171 @@ fun BoatMyTripRequestsScreen() {
 }
 
 @Composable
+fun BoatTripRequestDetailsScreen(requestId: Int, selectedBidId: Int = 0, bidAction: String = "") {
+    val c = LocalContainer.current
+    val nav = LocalNav.current
+    val vm = rememberLoad("boat-request-$requestId") {
+        val detail = c.boats.tripRequest(requestId)
+        val stopIds = detail.a("stoppage_ids").orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }
+        val savedStops = detail.a("stoppages").objects()
+        val stops = if (savedStops.isEmpty() && stopIds.isNotEmpty()) c.boats.stoppages() else savedStops
+        val namesById = stops.mapNotNull { stop ->
+            stop.i("id", "stoppage_id")?.let { it to stop.str("name") }
+        }.toMap()
+        detail to stopIds.map { namesById[it]?.takeIf(String::isNotBlank) }
+    }
+    val state by vm.state.collectAsState()
+    var acceptedBidIds by remember { mutableStateOf(setOf<Int>()) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Scaffold(topBar = { DTopBar(t(R.string.trip_details), onBack = nav::back) }) { pad ->
+        Column(
+            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (val loaded = state) {
+                Load.Loading -> LoadingList()
+                is Load.Err -> ErrorState(loaded.message) { vm.reload() }
+                is Load.Ok -> {
+                    val (detail, stops) = loaded.value
+                    val unknown = t(R.string.boat_stop_unavailable)
+                    val starts = detail.str("starts_at")
+                    val ends = detail.str("ends_at")
+                    Text("#$requestId • ${formatHumanDateTime(starts, ends)}", style = MaterialTheme.typography.titleLarge)
+                    Text("${t(R.string.guests)}: ${detail.i("guests") ?: 1}")
+                    detail.str("notes").takeIf(String::isNotBlank)?.let { Text(it, color = Brand.Muted) }
+                    Text(t(R.string.boarding_point), style = MaterialTheme.typography.labelLarge)
+                    Text(stops.firstOrNull() ?: unknown)
+                    if (stops.size > 2) {
+                        Text(t(R.string.boat_other_stops), style = MaterialTheme.typography.labelLarge)
+                        stops.drop(1).dropLast(1).forEach { Text(it ?: unknown) }
+                    }
+                    Text(t(R.string.boat_destination), style = MaterialTheme.typography.labelLarge)
+                    Text(if (stops.size > 1) stops.last() ?: unknown else unknown)
+
+                    Text(t(R.string.bids), style = MaterialTheme.typography.titleMedium)
+                    error?.let { Text(it, color = Brand.Error) }
+                    val bids = detail.a("bids").objects()
+                    val expires = parseDateTimeOrNull(detail.str("expires_at"))
+                    if (bids.isEmpty()) {
+                        Text(t(R.string.boat_no_bids_yet), color = Brand.Muted)
+                    } else {
+                        BoatBidsList(
+                            driverTripId = detail.i("driver_trip_id"),
+                            bids = bids,
+                            selectedBidId = selectedBidId,
+                            bidAction = bidAction,
+                            onDeclined = { vm.reload() },
+                            acceptedBidIds = acceptedBidIds,
+                            canAccept = detail.str("status") == "open" && (expires == null || LocalDateTime.now().isBefore(expires)),
+                            onAccepted = { bidId, bookingId, amount ->
+                                acceptedBidIds = acceptedBidIds + bidId
+                                vm.reload()
+                                nav.go(Routes.payment(bookingId, amount))
+                            },
+                            onMockAccepted = { bidId -> acceptedBidIds = acceptedBidIds + bidId },
+                            onError = { error = it },
+                        )
+                    }
+                    TextButton(onClick = { error = null; vm.reload() }) { Text(t(R.string.boat_refresh_bids)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun BoatBidsList(
-    requestId: Int?,
+    driverTripId: Int?,
     bids: List<JsonObject>,
     acceptedBidIds: Set<Int>,
     canAccept: Boolean = true,
     onAccepted: (Int, Int, Double) -> Unit,
     onMockAccepted: (Int) -> Unit,
     onError: (String?) -> Unit,
+    selectedBidId: Int,
+    bidAction: String,
+    onDeclined: () -> Unit,
 ) {
     val c = LocalContainer.current
     val scope = rememberCoroutineScope()
     var loadingBid by remember { mutableStateOf<Int?>(null) }
 
-    Text(t(R.string.bids), style = MaterialTheme.typography.titleMedium)
+    var pendingAction by remember(selectedBidId, bidAction) {
+        mutableStateOf(if (selectedBidId > 0 && bidAction in listOf("accept", "decline")) selectedBidId to bidAction else null)
+    }
+
     bids.forEach { b ->
         val bidId = b.i("id") ?: return@forEach
         val status = b.str("status").lowercase()
-        val acceptable = status in listOf("pending", "open", "") && canAccept
+        val acceptable = status in listOf("pending", "open", "") && canAccept && acceptedBidIds.isEmpty()
         val accepted = status in listOf("accepted", "confirmed") || acceptedBidIds.contains(bidId)
         val driverName = b.str("driver_name", "boat_name", "operator", default = t(R.string.call_driver))
-        val tripIdForCall = requestId ?: b.i("trip_id", "id") ?: bidId
         SoftCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
                 Text(money(b.d("amount", "price", "fare")), fontWeight = FontWeight.Bold)
-                Text(b.str("boat_name", "operator", "message"), color = Brand.Muted)
+                Text(b.str("driver_name", "boat_title", "boat_name", "operator", default = "#$bidId"))
+                b.str("message").takeIf(String::isNotBlank)?.let { Text(it, color = Brand.Muted) }
+                if (status.isNotBlank()) Text(status.replaceFirstChar { it.titlecase() }, color = Brand.Muted)
                 if (acceptable) {
-                    GradientButton(t(R.string.accept_bid), Modifier.fillMaxWidth(), loading = loadingBid == bidId) {
-                        scope.launch {
-                            loadingBid = bidId
-                            runCatching {
-                                val hold = c.boats.acceptBid(bidId)
-                                val holdId = hold.o("data").i("hold_id", "id") ?: hold.i("hold_id")
-                                    ?: throw ApiException(AppCtx.str(R.string.err_no_hold))
-                                val user = c.session.user.value
-                                val conf = c.boats.confirm(
-                                    holdId,
-                                    user.str("name", default = AppCtx.str(R.string.guest)),
-                                    user.str("mobile", "phone", default = ""),
-                                )
-                                val bookingId = conf.o("data").i("booking_id", "order_id", "id")
-                                    ?: throw ApiException(AppCtx.str(R.string.err_no_booking))
-                                bookingId to (conf.o("data").d("total_payable", "amount") ?: 0.0)
-                            }.onSuccess { (bookingId, amt) ->
-                                onAccepted(bidId, bookingId, amt)
-                            }.onFailure {
-                                if (com.durpalla.booking.BuildConfig.USE_MOCK_CALLS) {
-                                    onMockAccepted(bidId)
-                                }
-                                onError(it.message)
-                            }
-                            loadingBid = null
-                        }
+                    GradientButton(t(R.string.accept_bid), Modifier.fillMaxWidth(), enabled = loadingBid == null, loading = loadingBid == bidId) {
+                        pendingAction = bidId to "accept"
+                    }
+                    TextButton(enabled = loadingBid == null, onClick = { pendingAction = bidId to "decline" }) {
+                        Text(t(R.string.decline_bid))
+                    }
+                    val action = pendingAction?.takeIf { it.first == bidId }?.second
+                    if (action != null) {
+                        val accepting = action == "accept"
+                        AlertDialog(
+                            onDismissRequest = { pendingAction = null },
+                            title = { Text(t(if (accepting) R.string.accept_bid else R.string.decline_bid)) },
+                            text = { Text(t(if (accepting) R.string.boat_accept_bid_confirm else R.string.boat_decline_bid_confirm)) },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    pendingAction = null
+                                    scope.launch {
+                                        loadingBid = bidId
+                                        onError(null)
+                                        if (accepting) {
+                                            runCatching {
+                                                val hold = c.boats.acceptBid(bidId)
+                                                val holdId = hold.o("data").i("hold_id", "id") ?: hold.i("hold_id")
+                                                    ?: throw ApiException(AppCtx.str(R.string.err_no_hold))
+                                                val user = c.session.user.value
+                                                val conf = c.boats.confirm(holdId, user.str("name", default = AppCtx.str(R.string.guest)), user.str("mobile", "phone"))
+                                                val bookingId = conf.o("data").i("booking_id", "order_id", "id")
+                                                    ?: throw ApiException(AppCtx.str(R.string.err_no_booking))
+                                                bookingId to (conf.o("data").d("total_payable", "amount") ?: 0.0)
+                                            }.onSuccess { (bookingId, amount) -> onAccepted(bidId, bookingId, amount) }
+                                                .onFailure {
+                                                    if (com.durpalla.booking.BuildConfig.USE_MOCK_CALLS) onMockAccepted(bidId)
+                                                    onError(it.message ?: AppCtx.str(R.string.err_accept_bid_failed))
+                                                }
+                                        } else {
+                                            runCatching { c.boats.declineBid(bidId) }
+                                                .onSuccess { onDeclined() }
+                                                .onFailure { onError(it.message ?: AppCtx.str(R.string.err_decline_bid_failed)) }
+                                        }
+                                        loadingBid = null
+                                    }
+                                }) { Text(t(R.string.confirm)) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { pendingAction = null }) { Text(t(R.string.cancel)) }
+                            },
+                        )
                     }
                 }
-                if (accepted) {
+                if (accepted && driverTripId != null) {
                     Spacer(Modifier.height(8.dp))
                     CallDriverButton(
-                        tripId = tripIdForCall,
+                        tripId = driverTripId,
                         driverName = driverName,
                         bidAccepted = true,
                     )
                     CallLogSection(
-                        tripIdForCall,
+                        driverTripId,
                         tripCallLog = b.a("callLog").objects(),
                     )
                 }

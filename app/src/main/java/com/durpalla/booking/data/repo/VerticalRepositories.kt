@@ -194,6 +194,10 @@ class BoatRentalRepository(private val api: ApiClient) {
             JsonObject(emptyMap()),
             mapOf("Idempotency-Key" to UUID.randomUUID().toString()),
         ).requireSuccess(AppCtx.str(R.string.err_accept_bid_failed))
+
+    suspend fun declineBid(bidId: Int) =
+        api.postJson("boat-rental/bids/$bidId/decline", JsonObject(emptyMap()))
+            .requireSuccess(AppCtx.str(R.string.err_decline_bid_failed))
 }
 
 /** Unified list/details for tour + entertainment (replaces MockExperienceRepository). */

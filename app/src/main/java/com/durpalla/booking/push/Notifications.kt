@@ -46,13 +46,17 @@ object Notifications {
         })
     }
 
-    fun show(ctx: Context, title: String?, body: String?, isReminder: Boolean, deepLink: String? = null) {
-        val intent = Intent(ctx, MainActivity::class.java).apply {
+    fun show(
+        ctx: Context, title: String?, body: String?, isReminder: Boolean, deepLink: String? = null,
+        actions: List<Pair<String, String>> = emptyList(),
+    ) {
+        fun activityIntent(route: String?) = Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            deepLink?.let { putExtra("route", it) }
+            route?.let { putExtra("route", it) }
         }
         val notificationId = nextNotificationId.incrementAndGet()
-        val pi = PendingIntent.getActivity(ctx, notificationId, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        val pi = PendingIntent.getActivity(ctx, notificationId, activityIntent(deepLink), flags)
         val n = NotificationCompat.Builder(ctx, if (isReminder) REMINDER else DEFAULT)
             .setSmallIcon(R.drawable.ic_stat_notify)
             .setColor(0xFF106E9D.toInt())
@@ -61,6 +65,11 @@ object Notifications {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pi)
+            .apply {
+                actions.forEach { (label, route) ->
+                    addAction(0, label, PendingIntent.getActivity(ctx, nextNotificationId.incrementAndGet(), activityIntent(route), flags))
+                }
+            }
             .build()
         runCatching { NotificationManagerCompat.from(ctx).notify(notificationId, n) }
     }

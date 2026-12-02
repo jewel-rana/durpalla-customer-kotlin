@@ -2,6 +2,7 @@ package com.durpalla.booking.push
 
 import android.net.Uri
 import com.durpalla.booking.ui.nav.CustomerLinks
+import com.durpalla.booking.ui.nav.Routes
 import com.durpalla.booking.DurpallaApp
 import com.durpalla.booking.R
 import com.durpalla.booking.calling.CallNotifications
@@ -52,6 +53,19 @@ class DurpallaMessagingService : FirebaseMessagingService() {
         }
 
         when (event) {
+            "bid.placed", "bid.updated" -> {
+                val requestId = payloadField(data, "requestId")?.toIntOrNull()?.takeIf { it > 0 } ?: return
+                val bidId = payloadField(data, "bidId")?.toIntOrNull()?.takeIf { it > 0 }
+                val status = payloadField(data, "status")
+                if (status != null && status != "pending") return
+                val actions = if (bidId != null) listOf(
+                    getString(R.string.accept_bid) to Routes.boatBidAction(requestId, bidId, "accept"),
+                    getString(R.string.decline_bid) to Routes.boatBidAction(requestId, bidId, "decline"),
+                ) else emptyList()
+                Notifications.show(this, getString(R.string.boat_bid_notification_title),
+                    getString(R.string.boat_bid_notification_body, requestId), false, Routes.boatRequestDetails(requestId), actions)
+                return
+            }
             "hotel_review_prompt" -> {
                 val hid = data["hotel_id"]
                 val route = if (!hid.isNullOrBlank()) {
