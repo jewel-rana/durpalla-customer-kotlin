@@ -4,6 +4,9 @@ import android.content.Context
 import com.durpalla.booking.R
 import com.durpalla.booking.core.AppCtx
 import com.durpalla.booking.core.jsonOf
+import com.durpalla.booking.core.o
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import com.durpalla.booking.core.str
 import com.durpalla.booking.data.net.ApiClient
 import com.durpalla.booking.data.session.SessionStore
@@ -69,6 +72,11 @@ class ApiCallRepository(
 
     override fun canCallDriver(tripId: Int, bidAccepted: Boolean, tripActive: Boolean) =
         bidAccepted || tripActive
+
+    override suspend fun isTripCallable(tripId: Int): Boolean {
+        val response = api.getJson("driver-trips/$tripId/calls", mapOf("eligibility_only" to true))
+        return (response.o("data")?.get("callable") as? JsonPrimitive)?.booleanOrNull == true
+    }
 
     override suspend fun startOutgoing(tripId: Int, driverName: String, callerName: String): CallSession {
         val callerName = callerName.ifBlank { AppCtx.str(R.string.you) }

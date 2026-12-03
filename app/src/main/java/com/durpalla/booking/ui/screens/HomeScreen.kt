@@ -92,6 +92,11 @@ fun HomeScreen() {
     val c = LocalContainer.current; val nav = LocalNav.current
     val loggedIn by c.session.loggedIn.collectAsState()
     val user by c.session.user.collectAsState()
+    val notifications by c.notificationInbox.entries.collectAsState(initial = emptyList())
+    val unreadCount = notifications.count { it.unread }
+    LaunchedEffect(loggedIn, user.str("id", "_id")) {
+        if (loggedIn) c.notificationInbox.refresh()
+    }
     val vm = rememberLoad("home-$loggedIn") {
         coroutineScope {
             val appCfgDef = async { runCatching { c.home.appConfig() }.getOrDefault(JsonObject(emptyMap())) }
@@ -315,21 +320,30 @@ fun HomeScreen() {
                 )
                 Spacer(Modifier.weight(1f))
                 if (loggedIn) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isScrolled) MaterialTheme.colorScheme.surfaceVariant.copy(.6f) else Color.White.copy(.28f),
-                        border = BorderStroke(1.dp, if (isScrolled) MaterialTheme.colorScheme.outlineVariant.copy(.5f) else Color.White.copy(.4f)),
+                    Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(48.dp)
                             .clickable { nav.go(Routes.NOTIFICATIONS) },
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Outlined.Notifications,
-                                contentDescription = t(R.string.notifications),
-                                tint = actionTint,
-                                modifier = Modifier.size(20.dp),
-                            )
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isScrolled) MaterialTheme.colorScheme.surfaceVariant.copy(.6f) else Color.White.copy(.28f),
+                            border = BorderStroke(1.dp, if (isScrolled) MaterialTheme.colorScheme.outlineVariant.copy(.5f) else Color.White.copy(.4f)),
+                            modifier = Modifier.align(Alignment.CenterStart).size(38.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Outlined.Notifications,
+                                    contentDescription = t(R.string.notifications),
+                                    tint = actionTint,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        if (unreadCount > 0) {
+                            Badge(Modifier.align(Alignment.TopEnd)) {
+                                Text(if (unreadCount > 99) "99+" else unreadCount.toString())
+                            }
                         }
                     }
                 } else {
@@ -356,7 +370,8 @@ fun ExperienceMiniCard(e: Experience, onClick: () -> Unit) {
         Column(Modifier.padding(12.dp)) {
             Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(e.location, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
-            Text(money(e.price), color = Brand.AmberDark, fontWeight = FontWeight.Bold)
+            val price = if (e.service == Service.BOAT && e.price <= 0) t(R.string.boat_price_unavailable) else money(e.price)
+            Text(price, color = Brand.AmberDark, fontWeight = FontWeight.Bold)
         }
     }
 }

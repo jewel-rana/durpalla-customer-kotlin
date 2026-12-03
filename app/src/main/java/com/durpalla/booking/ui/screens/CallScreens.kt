@@ -27,6 +27,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.durpalla.booking.R
 import com.durpalla.booking.calling.CallStatus
 import com.durpalla.booking.core.BanglaDigits
@@ -208,7 +211,30 @@ fun CallDriverButton(
     val scope = rememberCoroutineScope()
     var calling by remember { mutableStateOf(false) }
     var callError by remember { mutableStateOf<String?>(null) }
-    if (!c.calls.canCallDriver(tripId, bidAccepted, tripActive)) return
+    val user by c.session.user.collectAsState()
+    if (tripId <= 0 || user == null || !c.calls.canCallDriver(tripId, bidAccepted, tripActive)) return
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val eligibility by produceState<Pair<Int, Boolean>?>(null, tripId, user, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                while (true) {
+                    val callable = try {
+                        c.calls.isTripCallable(tripId)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        false
+                    }
+                    value = tripId to callable
+                    delay(15_000)
+                }
+            } finally {
+                value = null
+            }
+        }
+    }
+    if (eligibility != (tripId to true)) return
 
     fun startCall() {
         if (calling) return

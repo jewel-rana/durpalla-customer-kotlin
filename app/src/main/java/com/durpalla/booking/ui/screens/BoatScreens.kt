@@ -1,12 +1,15 @@
 package com.durpalla.booking.ui.screens
 
+import android.os.SystemClock
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DirectionsBoat
 import androidx.compose.material.icons.filled.ListAlt
 import androidx.compose.material3.*
@@ -26,6 +29,8 @@ import com.durpalla.booking.ui.nav.LocalNav
 import com.durpalla.booking.ui.nav.Routes
 import com.durpalla.booking.ui.theme.Brand
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
@@ -169,13 +174,15 @@ fun BoatDetailsScreen(id: Int, startsAt: String, endsAt: String) {
                         Text("$guests")
                         IconButton({ guests++ }) { Text("+") }
                     }
-                    val callTripId = d.i("driver_trip_id", "driverTripId", "trip_id") ?: id
-                    CallDriverButton(
-                        tripId = callTripId,
-                        driverName = d.str("driver_name", "name", "title", default = t(R.string.call_driver)),
-                        tripActive = true,
-                    )
-                    CallLogSection(callTripId, tripCallLog = d.a("callLog").objects())
+                    val callTripId = d.i("driver_trip_id", "driverTripId")
+                    if (callTripId != null) {
+                        CallDriverButton(
+                            tripId = callTripId,
+                            driverName = d.str("driver_name", "name", "title", default = t(R.string.call_driver)),
+                            tripActive = true,
+                        )
+                        CallLogSection(callTripId, tripCallLog = d.a("callLog").objects())
+                    }
                     err?.let { Text(it, color = Brand.Error) }
                     val guestErr = t(R.string.guest_name_mobile_required)
                     GradientButton(t(R.string.book_now), Modifier.fillMaxWidth(), loading = loading) {
@@ -492,14 +499,28 @@ fun BoatMyTripRequestsScreen() {
     }
 
 
-    Scaffold(topBar = { DTopBar(t(R.string.my_trip_requests), onBack = nav::back) }) { pad ->
+    Scaffold(
+        topBar = { DTopBar(t(R.string.my_trip_requests), onBack = nav::back) },
+        floatingActionButtonPosition = FabPosition.End,
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                text = { Text(t(R.string.request_trip)) },
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                onClick = { nav.go(Routes.boatCustomTrip()) },
+                shape = CircleShape,
+            )
+        },
+    ) { pad ->
         Box(Modifier.padding(pad)) {
             when (val s = state) {
                 Load.Loading -> LoadingList()
                 is Load.Err -> ErrorState(s.message) { vm.reload() }
                 is Load.Ok -> if (s.value.isEmpty()) {
                     EmptyState(Icons.Default.DirectionsBoat, t(R.string.no_trip_requests), t(R.string.no_boats_body))
-                } else LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                } else LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     items(s.value) { req ->
                         val reqId = req.i("id") ?: return@items
                         val rawStatus = req.str("status", default = "open").lowercase()
@@ -601,22 +622,61 @@ fun BoatTripRequestDetailsScreen(requestId: Int, selectedBidId: Int = 0, bidActi
                     val unknown = t(R.string.boat_stop_unavailable)
                     val starts = detail.str("starts_at")
                     val ends = detail.str("ends_at")
-                    Text("#$requestId • ${formatHumanDateTime(starts, ends)}", style = MaterialTheme.typography.titleLarge)
-                    Text("${t(R.string.guests)}: ${detail.i("guests") ?: 1}")
-                    detail.str("notes").takeIf(String::isNotBlank)?.let { Text(it, color = Brand.Muted) }
-                    Text(t(R.string.boarding_point), style = MaterialTheme.typography.labelLarge)
-                    Text(stops.firstOrNull() ?: unknown)
-                    if (stops.size > 2) {
-                        Text(t(R.string.boat_other_stops), style = MaterialTheme.typography.labelLarge)
-                        stops.drop(1).dropLast(1).forEach { Text(it ?: unknown) }
+                    val now = LocalDateTime.now(ZoneId.of("Asia/Dhaka"))
+                    val departure = parseDateTimeOrNull(starts)
+                    val expires = parseDateTimeOrNull(detail.str("expires_at"))
+                    val reminders = detail.o("driver_reminders")
+                    val pending = reminders?.b("pending") ?: (detail.str("status") == "open" &&
+                        departure?.isAfter(now) == true && (expires == null || expires.isAfter(now)))
+                    val status = when (detail.str("status")) {
+                        "open" -> t(if (pending) R.string.boat_request_pending else R.string.auto_cancelled)
+                        "cancelled" -> t(R.string.cancelled)
+                        "expired" -> t(R.string.auto_cancelled)
+                        "awarded", "accepted", "confirmed" -> t(R.string.boat_request_awarded)
+                        else -> null
                     }
-                    Text(t(R.string.boat_destination), style = MaterialTheme.typography.labelLarge)
-                    Text(if (stops.size > 1) stops.last() ?: unknown else unknown)
+                    SoftCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(t(R.string.boat_request_number, requestId), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                                status?.let { Pill(it) }
+                            }
+                            Text(formatHumanDateTime(starts, ends), style = MaterialTheme.typography.bodyMedium)
+                            Text("${t(R.string.guests)}: ${detail.i("guests") ?: 1}", color = Brand.Muted)
+                            detail.str("notes").takeIf(String::isNotBlank)?.let { Text(it, color = Brand.Muted) }
+                        }
+                    }
+                    SoftCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(t(R.string.boat_request_itinerary), style = MaterialTheme.typography.titleMedium)
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(t(R.string.boarding_point), style = MaterialTheme.typography.labelLarge, color = Brand.Muted)
+                                Text(stops.firstOrNull() ?: unknown)
+                            }
+                            if (stops.size > 2) {
+                                HorizontalDivider()
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(t(R.string.boat_other_stops), style = MaterialTheme.typography.labelLarge, color = Brand.Muted)
+                                    stops.drop(1).dropLast(1).forEach { Text(it ?: unknown) }
+                                }
+                            }
+                            HorizontalDivider()
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(t(R.string.boat_destination), style = MaterialTheme.typography.labelLarge, color = Brand.Muted)
+                                Text(if (stops.size > 1) stops.last() ?: unknown else unknown)
+                            }
+                        }
+                    }
 
-                    Text(t(R.string.bids), style = MaterialTheme.typography.titleMedium)
+                    if (pending) {
+                        reminders?.let { DriverReminderAction(requestId, it) }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(t(R.string.bids), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = { error = null; vm.reload() }) { Text(t(R.string.boat_refresh_bids)) }
+                    }
                     error?.let { Text(it, color = Brand.Error) }
                     val bids = detail.a("bids").objects()
-                    val expires = parseDateTimeOrNull(detail.str("expires_at"))
                     if (bids.isEmpty()) {
                         Text(t(R.string.boat_no_bids_yet), color = Brand.Muted)
                     } else {
@@ -627,7 +687,7 @@ fun BoatTripRequestDetailsScreen(requestId: Int, selectedBidId: Int = 0, bidActi
                             bidAction = bidAction,
                             onDeclined = { vm.reload() },
                             acceptedBidIds = acceptedBidIds,
-                            canAccept = detail.str("status") == "open" && (expires == null || LocalDateTime.now().isBefore(expires)),
+                            canAccept = pending,
                             onAccepted = { bidId, bookingId, amount ->
                                 acceptedBidIds = acceptedBidIds + bidId
                                 vm.reload()
@@ -637,9 +697,64 @@ fun BoatTripRequestDetailsScreen(requestId: Int, selectedBidId: Int = 0, bidActi
                             onError = { error = it },
                         )
                     }
-                    TextButton(onClick = { error = null; vm.reload() }) { Text(t(R.string.boat_refresh_bids)) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DriverReminderAction(requestId: Int, reminder: JsonObject) {
+    val c = LocalContainer.current
+    val scope = rememberCoroutineScope()
+    var state by remember(requestId, reminder) { mutableStateOf(reminder) }
+    var sending by remember(requestId) { mutableStateOf(false) }
+    var sent by remember(requestId) { mutableStateOf(false) }
+    var error by remember(requestId) { mutableStateOf<String?>(null) }
+    val remaining = state.i("remaining") ?: 0
+    val seconds = state.i("retry_after_seconds") ?: 0
+    val deadline = remember(state) { SystemClock.elapsedRealtime() + seconds * 1000L }
+    val countdown by produceState(seconds, deadline) {
+        while (true) {
+            value = ((deadline - SystemClock.elapsedRealtime() + 999) / 1000).coerceAtLeast(0).toInt()
+            if (value == 0) break
+            delay(250)
+        }
+    }
+    SoftCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(t(R.string.boat_reminders_remaining, remaining), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !sending && remaining > 0 && countdown == 0,
+                onClick = {
+                    sending = true
+                    sent = false
+                    error = null
+                    scope.launch {
+                        try {
+                            val result = c.boats.notifyTripRequestDrivers(requestId)
+                            if (result != null) state = result
+                            sent = true
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            error = failure.message ?: AppCtx.str(R.string.boat_driver_reminder_error)
+                        } finally {
+                            sending = false
+                        }
+                    }
+                },
+            ) {
+                Text(t(if (sending) R.string.boat_driver_reminder_sending else R.string.boat_notify_drivers))
+            }
+            if (remaining == 0) {
+                Text(t(R.string.boat_reminder_limit), style = MaterialTheme.typography.bodySmall)
+            } else if (countdown > 0) {
+                Text(t(R.string.boat_reminder_countdown, countdown / 60, countdown % 60), style = MaterialTheme.typography.bodySmall)
+            }
+            if (sent) Text(t(R.string.boat_driver_reminder_sent), color = Brand.Success)
+            error?.let { Text(it, color = Brand.Error) }
         }
     }
 }

@@ -19,6 +19,8 @@ interface CallRepository {
 
     fun canCallDriver(tripId: Int, bidAccepted: Boolean = false, tripActive: Boolean = false): Boolean
 
+    suspend fun isTripCallable(tripId: Int): Boolean
+
     suspend fun startOutgoing(tripId: Int, driverName: String, callerName: String = ""): CallSession
     suspend fun handleIncoming(
         callId: String,

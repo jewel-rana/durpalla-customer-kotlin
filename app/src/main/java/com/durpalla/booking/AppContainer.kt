@@ -31,6 +31,7 @@ class AppContainer(context: Context) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val session = SessionStore(context, appScope)
     val apiClient = ApiClient(session)
+    val notificationInbox = com.durpalla.booking.push.NotificationInbox(appContext, session, apiClient)
     val recaptcha = WebViewRecaptchaProvider(context)
     val auth = AuthRepository(apiClient, session, recaptcha)
     val home = HomeRepository(apiClient)

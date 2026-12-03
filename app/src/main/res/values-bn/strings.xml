@@ -153,6 +153,16 @@
     <string name="per_night">/রাত</string>
     <string name="book_now">এখনই বুক করুন</string>
     <string name="sample_data">প্রিভিউ – লাইভ API এখনো নেই</string>
+    <string name="notif_review_title">হোটেলে থাকার অভিজ্ঞতা জানান</string>
+    <string name="notif_review_body">আপনার থাকার অভিজ্ঞতা জানাতে দূরপাল্লা খুলুন।</string>
+    <string name="notif_booking_title">বুকিং নিশ্চিত হয়েছে</string>
+    <string name="notif_booking_body">বুকিংয়ের বিবরণ দেখতে দূরপাল্লা খুলুন।</string>
+    <string name="notif_launch_title">লঞ্চ যাত্রার ঘোষণা</string>
+    <string name="notif_launch_body">লঞ্চ যাত্রার বিবরণ দেখতে দূরপাল্লা খুলুন।</string>
+    <string name="notif_bus_title">বাস যাত্রার ঘোষণা</string>
+    <string name="notif_bus_body">বাস যাত্রার বিবরণ দেখতে দূরপাল্লা খুলুন।</string>
+    <string name="notif_offer_title">দূরপাল্লা অফার</string>
+    <string name="notif_offer_body">অফারের বিবরণ দেখতে দূরপাল্লা খুলুন।</string>
     <string name="notif_default_title">নতুন নোটিফিকেশন</string>
     <string name="notif_default_body">আপনার একটি নতুন বার্তা আছে।</string>
     <string name="notif_reminder_title">ট্রিপ রিমাইন্ডার</string>
@@ -243,6 +253,8 @@
     <string name="confirm">নিশ্চিত করুন</string>
     <string name="keep">রাখুন</string>
     <string name="custom_trip">কাস্টম ট্রিপ</string>
+    <string name="create_custom_trip">কাস্টম ট্রিপ তৈরি করুন</string>
+    <string name="request_trip">ট্রিপের অনুরোধ করুন</string>
     <string name="custom_boat_trip">কাস্টম বোট ট্রিপ</string>
     <string name="no_boats_found">কোনো বোট পাওয়া যায়নি</string>
     <string name="no_boats_body">অন্য তারিখ বা কাস্টম ট্রিপ চেষ্টা করুন।</string>
@@ -428,4 +440,16 @@
     <string name="boat_decline_bid_confirm">এই অফারটি প্রত্যাখ্যান করবেন? অন্য বিডের জন্য অনুরোধটি খোলা থাকবে।</string>
     <string name="boat_cancel_request_confirm">ট্রিপের অনুরোধ বাতিল করে এর বিডগুলো বন্ধ করবেন?</string>
     <string name="boat_cancel_request_failed">ট্রিপের অনুরোধটি বাতিল করা যায়নি। আবার চেষ্টা করুন।</string>
+    <string name="boat_price_unavailable">ভাড়া জানা যায়নি</string>
+    <string name="boat_request_number">অনুরোধ #%1$d</string>
+    <string name="boat_request_pending">অপেক্ষমাণ</string>
+    <string name="boat_request_awarded">গৃহীত</string>
+    <string name="boat_request_itinerary">যাত্রাপথ</string>
+    <string name="boat_reminders_remaining">বাকি রিমাইন্ডার: %1$d</string>
+    <string name="boat_notify_drivers">উপলভ্য চালকদের জানান</string>
+    <string name="boat_driver_reminder_sending">রিমাইন্ডার পাঠানো হচ্ছে…</string>
+    <string name="boat_driver_reminder_error">রিমাইন্ডার পাঠানো যায়নি।</string>
+    <string name="boat_driver_reminder_sent">উপলভ্য চালকদের কাছে রিমাইন্ডার পাঠানোর জন্য যোগ করা হয়েছে।</string>
+    <string name="boat_reminder_limit">এই অনুরোধের পাঁচটি রিমাইন্ডারই ব্যবহার করেছেন।</string>
+    <string name="boat_reminder_countdown">আরেকটি রিমাইন্ডার পাঠাতে অপেক্ষা করুন %1$d:%2$02d</string>
 </resources>

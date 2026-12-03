@@ -472,17 +472,15 @@ fun TicketScreen(id: Int) {
                         }
                     }
 
-                    val driverTripId = b.raw.i("driver_trip_id", "driverTripId", "trip_id")
-                        ?: b.firstItem.i("driver_trip_id", "driverTripId", "trip_id")
-                        ?: b.id
+                    val driverTripId = b.raw.i("driver_trip_id", "driverTripId")
+                        ?: b.firstItem.i("driver_trip_id", "driverTripId")
                     val tripActive = !b.isPast() &&
                         BookingCancelRules.isBoatBooking(b) &&
-                        driverTripId > 0 &&
                         listOf(b.paymentStatus, b.status).joinToString(" ").lowercase().let { st ->
                             listOf("paid", "success", "confirmed", "complete").any { st.contains(it) } &&
                                 listOf("cancel", "fail", "refund").none { st.contains(it) }
                         }
-                    if (tripActive) {
+                    if (tripActive && driverTripId != null && driverTripId > 0) {
                         item {
                             val driverName = b.firstItem.str("driver_name", "vehicle_name", "operator_name", default = t(R.string.call_driver))
                             Column {

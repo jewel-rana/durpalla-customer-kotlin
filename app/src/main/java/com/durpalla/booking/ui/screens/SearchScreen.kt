@@ -281,6 +281,12 @@ fun SearchScreen(initialService: String) {
                         }
                     }
                 }
+                if (service == "boat") {
+                    OutlinedButton(
+                        onClick = { nav.go(Routes.boatCustomTrip()) },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    ) { Text(t(R.string.create_custom_trip)) }
+                }
             }
         }
         Text(t(R.string.more_services), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 20.dp))

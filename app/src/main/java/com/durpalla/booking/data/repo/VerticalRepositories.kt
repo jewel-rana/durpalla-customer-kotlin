@@ -185,6 +185,10 @@ class BoatRentalRepository(private val api: ApiClient) {
     suspend fun cancelTripRequest(id: Int) =
         api.postJson("boat-rental/trip-requests/$id/cancel", JsonObject(emptyMap()))
 
+    suspend fun notifyTripRequestDrivers(id: Int): JsonObject? =
+        api.postJson("boat-rental/trip-requests/$id/notify-drivers", JsonObject(emptyMap()))
+            .requireSuccess(AppCtx.str(R.string.boat_driver_reminder_error)).o("data")
+
     suspend fun bids(tripRequestId: Int): List<JsonObject> =
         api.getJson("boat-rental/trip-requests/$tripRequestId/bids").a("data").objects()
 
@@ -253,7 +257,11 @@ internal fun experienceFromJson(m: JsonObject, service: Service): Experience? {
         title = title,
         location = labelOfField(m, "location", "city", "destination", "place", "address"),
         duration = m.str("duration", "duration_text", "rental_mode"),
-        price = m.d("price", "price_from", "min_price", "fare") ?: 0.0,
+        price = if (service == Service.BOAT) {
+            m.d("from_price", "price", "price_from", "min_price", "fare") ?: 0.0
+        } else {
+            m.d("price", "price_from", "min_price", "fare") ?: 0.0
+        },
         rating = m.d("rating", "stars") ?: 0.0,
         photoUrl = photo,
         photoRes = fallbackRes,

@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
@@ -24,6 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger
 object Notifications {
     const val REMINDER = "trip_reminder_channel_v2"
     const val DEFAULT = "default_channel"
+    const val INBOX_ID = "notification_inbox_id"
     private val nextNotificationId = AtomicInteger(System.currentTimeMillis().toInt())
 
     fun openRoute(route: String?, type: String?, bookingId: String?): String? {
@@ -47,12 +49,15 @@ object Notifications {
     }
 
     fun show(
-        ctx: Context, title: String?, body: String?, isReminder: Boolean, deepLink: String? = null,
+        ctx: Context, title: String, body: String, isReminder: Boolean, deepLink: String? = null,
         actions: List<Pair<String, String>> = emptyList(),
+        picture: Bitmap? = null,
+        inboxId: String? = null,
     ) {
         fun activityIntent(route: String?) = Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             route?.let { putExtra("route", it) }
+            inboxId?.let { putExtra(INBOX_ID, it) }
         }
         val notificationId = nextNotificationId.incrementAndGet()
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -60,8 +65,13 @@ object Notifications {
         val n = NotificationCompat.Builder(ctx, if (isReminder) REMINDER else DEFAULT)
             .setSmallIcon(R.drawable.ic_stat_notify)
             .setColor(0xFF106E9D.toInt())
-            .setContentTitle(title ?: ctx.getString(if (isReminder) R.string.notif_reminder_title else R.string.notif_default_title))
-            .setContentText(body ?: ctx.getString(if (isReminder) R.string.notif_reminder_body else R.string.notif_default_body))
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(
+                if (picture != null) NotificationCompat.BigPictureStyle()
+                    .bigPicture(picture).setSummaryText(body)
+                else NotificationCompat.BigTextStyle().bigText(body),
+            )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pi)

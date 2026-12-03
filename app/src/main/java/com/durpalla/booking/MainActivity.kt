@@ -26,6 +26,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         val container = (application as DurpallaApp).container
+        if (savedInstanceState == null) {
+            intent?.getStringExtra(Notifications.INBOX_ID)?.let(container.notificationInbox::markRead)
+        }
         pendingNotificationRoute = if (savedInstanceState == null) notificationRoute(intent)
             else savedInstanceState.getString("pendingNotificationRoute")
         setContent {
@@ -37,6 +40,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        intent.getStringExtra(Notifications.INBOX_ID)?.let((application as DurpallaApp).container.notificationInbox::markRead)
         notificationRoute(intent)?.let { pendingNotificationRoute = it }
     }
 

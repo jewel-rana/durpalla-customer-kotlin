@@ -761,7 +761,27 @@ fun InfoScreen(kind: InfoKind) {
                         }
                     }
                 }
-                InfoKind.NOTIFICATIONS -> EmptyState(Icons.Default.NotificationsNone, t(R.string.notifications_caught_up), t(R.string.notifications_empty_body))
+                InfoKind.NOTIFICATIONS -> {
+                    val entries by c.notificationInbox.entries.collectAsState(initial = emptyList())
+                    LaunchedEffect(Unit) { c.notificationInbox.refresh() }
+                    if (entries.isEmpty()) {
+                        EmptyState(Icons.Default.NotificationsNone, t(R.string.notifications_caught_up), t(R.string.notifications_empty_body))
+                    }
+                    entries.forEach { item ->
+                        SoftCard(Modifier.fillMaxWidth(), onClick = {
+                            c.notificationInbox.markRead(item.id)
+                            item.route?.takeUnless { it == Routes.NOTIFICATIONS }?.let(nav::go)
+                        }) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (item.unread) Badge()
+                                    Text(item.title, style = MaterialTheme.typography.titleMedium)
+                                }
+                                if (item.body.isNotBlank()) Text(item.body, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

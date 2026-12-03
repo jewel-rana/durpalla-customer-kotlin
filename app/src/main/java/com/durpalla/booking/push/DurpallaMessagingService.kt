@@ -37,8 +37,30 @@ class DurpallaMessagingService : FirebaseMessagingService() {
             return
         }
         val event = data["event"] ?: data["type"]
+        val payload = data["payload"]?.let {
+            runCatching { LooseJson.parseToJsonElement(it) as? JsonObject }.getOrNull()
+        }
+        fun field(vararg keys: String): String? = keys.firstNotNullOfOrNull { key ->
+            data[key]?.trim()?.takeIf(String::isNotEmpty)
+                ?: (payload?.get(key) as? JsonPrimitive)?.takeUnless { it is kotlinx.serialization.json.JsonNull }
+                    ?.content?.trim()?.takeIf(String::isNotEmpty)
+        }
+        fun display(
+            title: String,
+            body: String,
+            route: String?,
+            actions: List<Pair<String, String>> = emptyList(),
+            isReminder: Boolean = false,
+            imageUrl: String? = null,
+        ) {
+            val inbox = (application as DurpallaApp).container.notificationInbox
+            val itemId = field("notification_id")?.let { "server:$it" }
+                ?: "push:${message.messageId ?: java.util.UUID.randomUUID()}"
+            inbox.receive(InboxNotification(itemId, title, body, System.currentTimeMillis(), route))
+            Notifications.show(this, title, body, isReminder, route, actions, NotificationImage.load(imageUrl), itemId)
+        }
         if (event == "call.ended" || event == "call.declined" || event == "call.missed") {
-            val callId = data["callId"] ?: payloadField(data, "callId") ?: return
+            val callId = field("callId") ?: return
             val statusWire = data["status"] ?: event.removePrefix("call.")
             val status = CallStatus.fromWire(statusWire).takeIf { it.isTerminal } ?: CallStatus.ENDED
             val app = application as DurpallaApp
@@ -50,16 +72,16 @@ class DurpallaMessagingService : FirebaseMessagingService() {
 
         when (event) {
             "bid.placed", "bid.updated" -> {
-                val requestId = payloadField(data, "requestId")?.toIntOrNull()?.takeIf { it > 0 } ?: return
-                val bidId = payloadField(data, "bidId")?.toIntOrNull()?.takeIf { it > 0 }
-                val status = payloadField(data, "status")
+                val requestId = field("requestId")?.toIntOrNull()?.takeIf { it > 0 } ?: return
+                val bidId = field("bidId")?.toIntOrNull()?.takeIf { it > 0 }
+                val status = field("status")
                 if (status != null && status != "pending") return
                 val actions = if (bidId != null) listOf(
                     getString(R.string.accept_bid) to Routes.boatBidAction(requestId, bidId, "accept"),
                     getString(R.string.decline_bid) to Routes.boatBidAction(requestId, bidId, "decline"),
                 ) else emptyList()
-                Notifications.show(this, getString(R.string.boat_bid_notification_title),
-                    getString(R.string.boat_bid_notification_body, requestId), false, Routes.boatRequestDetails(requestId), actions)
+                display(getString(R.string.boat_bid_notification_title),
+                    getString(R.string.boat_bid_notification_body, requestId), Routes.boatRequestDetails(requestId), actions)
                 return
             }
             "hotel_review_prompt" -> {
@@ -67,26 +89,41 @@ class DurpallaMessagingService : FirebaseMessagingService() {
                 val route = if (!hid.isNullOrBlank()) {
                     "hotel/$hid/${java.time.LocalDate.now()}/${java.time.LocalDate.now().plusDays(1)}"
                 } else data["route"]
-                val title = message.notification?.title ?: data["title"]
-                    ?: getString(R.string.notif_default_title)
-                val body = message.notification?.body ?: data["body"]
-                    ?: data["hotel_name"]?.let { getString(R.string.hotel_review_prompt, it) }
-                    ?: getString(R.string.notif_default_body)
-                Notifications.show(this, title, body, false, route)
+                val title = field("title") ?: message.notification?.title ?: getString(R.string.notif_review_title)
+                val body = field("body", "message") ?: message.notification?.body
+                    ?: field("hotel_name")?.let { getString(R.string.hotel_review_prompt, it) }
+                    ?: getString(R.string.notif_review_body)
+                display(title, body, route)
                 return
             }
         }
 
-        val isReminder = data["is_reminder"] == "true"
-        val title = message.notification?.title ?: data["title"]
-            ?: if (isReminder) getString(R.string.notif_reminder_title)
-            else getString(R.string.notif_default_title)
-        val body = message.notification?.body ?: data["body"]
-            ?: if (isReminder) getString(R.string.notif_reminder_body)
-            else getString(R.string.notif_default_body)
-        val route = CustomerLinks.route(data["link"]?.let(Uri::parse))
-            ?: Notifications.openRoute(data["route"], event, data["booking_id"])
-        Notifications.show(this, title, body, isReminder, route)
+        val isReminder = field("is_reminder") == "true" || event == "trip_reminder"
+        val fallback = when {
+            isReminder -> R.string.notif_reminder_title to R.string.notif_reminder_body
+            event == "booking_confirmed" -> R.string.notif_booking_title to R.string.notif_booking_body
+            event in setOf("launch_trip_broadcast", "launch_trip") -> R.string.notif_launch_title to R.string.notif_launch_body
+            event in setOf("bus_trip_broadcast", "bus_trip") -> R.string.notif_bus_title to R.string.notif_bus_body
+            event in setOf("offer", "offer_broadcast") -> R.string.notif_offer_title to R.string.notif_offer_body
+            else -> null
+        }
+        val title = listOf(field("title", "notification_title"), message.notification?.title)
+            .firstOrNull { !it.isNullOrBlank() && !it.equals("New Notification", ignoreCase = true) && it != getString(R.string.notif_default_title) }
+        val body = listOf(field("body", "message", "notification_body"), message.notification?.body)
+            .firstOrNull { value ->
+                val text = value?.trim()?.trimEnd('.')
+                !text.isNullOrBlank() && !text.equals("You have a new notification", ignoreCase = true) &&
+                    !text.equals("You have a new message", ignoreCase = true) && value != getString(R.string.notif_default_body)
+            }
+        val imageUrl = field("image_url", "imageUrl", "image") ?: message.notification?.imageUrl?.toString()
+        if (title == null && body == null && fallback == null) return
+        val route = CustomerLinks.route(field("link")?.let(Uri::parse))
+            ?: Notifications.openRoute(field("route"), event, field("booking_id"))
+        display(
+            title ?: fallback?.first?.let(::getString) ?: getString(R.string.app_name),
+            body ?: fallback?.second?.let(::getString).orEmpty(), route,
+            isReminder = isReminder, imageUrl = imageUrl,
+        )
     }
 
     override fun onNewToken(token: String) {
@@ -94,9 +131,4 @@ class DurpallaMessagingService : FirebaseMessagingService() {
         c.appScope.launch { c.session.saveDeviceId(token); c.auth.bindPushToken() }
     }
 
-    private fun payloadField(data: Map<String, String>, key: String): String? {
-        val raw = data["payload"] ?: return null
-        val obj = runCatching { LooseJson.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return null
-        return (obj[key] as? JsonPrimitive)?.content
-    }
 }

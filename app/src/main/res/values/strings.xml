@@ -153,6 +153,16 @@
     <string name="per_night">/night</string>
     <string name="book_now">Book now</string>
     <string name="sample_data">Preview content – live API not yet available</string>
+    <string name="notif_review_title">Rate your hotel stay</string>
+    <string name="notif_review_body">Open Durpalla to review your stay.</string>
+    <string name="notif_booking_title">Booking confirmed</string>
+    <string name="notif_booking_body">Open Durpalla to view your booking.</string>
+    <string name="notif_launch_title">Launch trip announcement</string>
+    <string name="notif_launch_body">Open Durpalla to view launch trip details.</string>
+    <string name="notif_bus_title">Bus trip announcement</string>
+    <string name="notif_bus_body">Open Durpalla to view bus trip details.</string>
+    <string name="notif_offer_title">Durpalla offer</string>
+    <string name="notif_offer_body">Open Durpalla to view the offer details.</string>
     <string name="notif_default_title">New Notification</string>
     <string name="notif_default_body">You have a new message.</string>
     <string name="notif_reminder_title">Trip Reminder</string>
@@ -243,6 +253,8 @@
     <string name="confirm">Confirm</string>
     <string name="keep">Keep</string>
     <string name="custom_trip">Custom trip</string>
+    <string name="create_custom_trip">Create Custom Trip</string>
+    <string name="request_trip">Request Trip</string>
     <string name="custom_boat_trip">Custom boat trip</string>
     <string name="no_boats_found">No boats found</string>
     <string name="no_boats_body">Try other dates or a custom trip.</string>
@@ -428,4 +440,16 @@
     <string name="service_charge_includes">(Includes gateway charge, VAT and platform charge)</string>
     <string name="verify_email_notifications">Verify your email to receive notifications by email.</string>
     <string name="operator_page">Operator</string>
+    <string name="boat_price_unavailable">Price unavailable</string>
+    <string name="boat_request_number">Request #%1$d</string>
+    <string name="boat_request_pending">Pending</string>
+    <string name="boat_request_awarded">Awarded</string>
+    <string name="boat_request_itinerary">Itinerary</string>
+    <string name="boat_reminders_remaining">Reminders left: %1$d</string>
+    <string name="boat_notify_drivers">Notify available drivers</string>
+    <string name="boat_driver_reminder_sending">Sending reminder…</string>
+    <string name="boat_driver_reminder_error">Could not send the reminder.</string>
+    <string name="boat_driver_reminder_sent">Reminder queued for available drivers.</string>
+    <string name="boat_reminder_limit">You’ve used all five reminders for this request.</string>
+    <string name="boat_reminder_countdown">Send another reminder in %1$d:%2$02d</string>
 </resources>

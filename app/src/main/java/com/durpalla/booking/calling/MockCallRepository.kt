@@ -50,6 +50,8 @@ class MockCallRepository(
     override fun canCallDriver(tripId: Int, bidAccepted: Boolean, tripActive: Boolean): Boolean =
         bidAccepted || tripActive
 
+    override suspend fun isTripCallable(tripId: Int) = tripId > 0
+
     override suspend fun startOutgoing(tripId: Int, driverName: String, callerName: String): CallSession {
         val callerName = callerName.ifBlank { AppCtx.str(R.string.you) }
         endInternal(CallStatus.ENDED, appendLog = false)

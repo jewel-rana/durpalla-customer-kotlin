@@ -1,5 +1,30 @@
 # Active context — durpalla-customer-kotlin
 
+## 2026-12-04 — Pending boat trip reminders
+
+- Group request status, travel details, itinerary and bids. Show driver reminder availability, remaining sends, and the ten-minute countdown on pending requests.
+
+## 2026-12-04 — Home badge and custom boat entry points
+
+- Draw the unread badge above the bell surface so the count can extend past the circle. Open the existing custom trip form from Boat Search and My Trip Requests.
+- Show a rounded Request Trip floating action button at the bottom right of My Trip Requests.
+
+## 2026-12-04 — Customer notification inbox
+
+- Persist received customer pushes per account, merge the existing account feed, and share unread state between Home and the notification list.
+
+## 2026-12-04 — Top Boats prices
+
+- Read the advertised from_price and show Price unavailable when a boat has no configured rate.
+
+## 2026-12-04 — Customer notification previews
+
+- Use notification copy from the FCM payload, ignore silent events without display content, and expand launch, bus, and offer images from trusted HTTPS hosts.
+
+## 2026-12-04 — Calls after trip completion
+
+- Check the gateway for call eligibility on customer trip screens and hide calling when the trip ends.
+
 ## 2026-12-03 — Incoming controls on the call route
 
 - Show the shared Answer and Decline controls when the customer call route sees an incoming ringing session. Require microphone permission before answering.
