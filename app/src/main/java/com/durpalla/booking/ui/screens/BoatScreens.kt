@@ -249,7 +249,7 @@ fun BoatCustomTripScreen() {
         mutableStateOf(now.toLocalDate().plusDays(if (now.hour >= 9) 1 else 0).toString())
     }
     var startHour by remember { mutableIntStateOf(9) }
-    var endHour by remember { mutableIntStateOf(18) }
+    var endHour by remember { mutableIntStateOf(startHour + 1) }
     var guests by remember { mutableIntStateOf(4) }
     var notes by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }

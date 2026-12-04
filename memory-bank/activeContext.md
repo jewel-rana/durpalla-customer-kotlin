@@ -1,5 +1,9 @@
 # Active context — durpalla-customer-kotlin
 
+## 2026-12-04 — Custom boat trip duration
+
+- Open the custom trip request form with a one-hour duration. Keep both times editable.
+
 ## 2026-12-04 — Pending boat trip reminders
 
 - Group request status, travel details, itinerary and bids. Show driver reminder availability, remaining sends, and the ten-minute countdown on pending requests.
